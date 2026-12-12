@@ -1,0 +1,3237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام ادارة مركز فحص الوافدين</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for real Excel (.xlsx) export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Tajawal', 'sans-serif'],
+          },
+          colors: {
+            medical: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      background-color: #f8fafc;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @media print {
+      @page {
+        margin: 0mm;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      body.printing-sample #printableSampleLabelArea,
+      body.printing-sample #printableSampleLabelArea * {
+        visibility: visible !important;
+      }
+      body.printing-sample #printableSampleLabelArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: var(--barcode-label-w, 50mm) !important;
+        min-height: var(--barcode-label-h, 30mm) !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 2mm 3mm !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-sizing: border-box !important;
+      }
+      body:not(.printing-sample) #printableCouponArea,
+      body:not(.printing-sample) #printableCouponArea * {
+        visibility: visible !important;
+      }
+      body:not(.printing-sample) #printableCouponArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 80mm !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        padding: 12px !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-medical-100 selection:text-medical-900">
+
+  <!-- Top Security & Role Bar -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-slate-700 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand & LAN Status -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-medical-600 flex items-center justify-center text-white shadow-inner">
+              <i class="fa-solid fa-hospital-user text-lg"></i>
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-bold tracking-tight flex flex-wrap items-center gap-2">
+                <span>نظام ادارة مركز فحص الوافدين</span>
+                <span id="lanStatusBadge" class="text-[11px] bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 px-2.5 py-0.5 rounded-full font-semibold flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span>متصل بالشبكة المحلية 192.168.1.10</span>
+                </span>
+              </h1>
+              <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
+                <span>ربط الأقسام الداخلي • تدقيق العينات • مختبر الملاريا والفيروسات ومسؤول المختبر</span>
+                <span id="lanSyncIndicator" class="text-medical-400 font-semibold hidden"><i class="fa-solid fa-rotate fa-spin ml-1"></i>جاري المزامنة...</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active User & Privacy Badge -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 bg-slate-800/90 p-2 rounded-xl border border-slate-700">
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <i class="fa-solid fa-id-badge text-medical-400"></i>
+            <span>الحساب النشط:</span>
+            <strong id="activeUserDisplay" class="text-white">د. طارق عبد الأمير</strong>
+          </div>
+          <button onclick="openLoginModal()" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-key"></i>
+            <span>تبديل الحساب / تسجيل الدخول</span>
+          </button>
+          <span id="privacyBadge" class="text-xs px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <i class="fa-solid fa-lock"></i>
+            <span id="privacyBadgeText">صلاحية محددة</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Department Navigation Tabs -->
+      <nav class="mt-3 pt-2 border-t border-slate-800 flex items-center gap-1.5 overflow-x-auto pb-1" id="deptTabs">
+        <div id="staffLockedDeptBanner" class="hidden flex items-center gap-2 text-xs text-slate-300 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700 ml-2">
+          <i class="fa-solid fa-lock text-amber-400"></i>
+          <span>محطة عمل مقفلة على قسمك المخصص فقط</span>
+        </div>
+
+        <button onclick="switchTab('waiting')" data-tab="waiting" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-ticket"></i>
+          <span>1. صالة الانتظار</span>
+          <span id="badge-waiting" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('platform')" data-tab="platform" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-desktop"></i>
+          <span>2. قسم المنصة</span>
+          <span id="badge-platform" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('accounts')" data-tab="accounts" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+          <span>3. قسم الحسابات</span>
+          <span id="badge-accounts" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('blood')" data-tab="blood" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-syringe"></i>
+          <span>4. سحب الدم</span>
+          <span id="badge-blood" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('processing')" data-tab="processing" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-clipboard-check"></i>
+          <span>5. المعالجة والتدقيق</span>
+          <span id="badge-processing" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('malaria')" data-tab="malaria" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-mosquito"></i>
+          <span>6. مختبر الملاريا</span>
+          <span id="badge-malaria" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('virology')" data-tab="virology" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-virus"></i>
+          <span>7. مختبر الفيروسات</span>
+          <span id="badge-virology" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('lab_supervisor')" data-tab="lab_supervisor" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2">
+          <i class="fa-solid fa-user-doctor text-cyan-400"></i>
+          <span>8. مسؤول المختبر</span>
+          <span id="badge-lab-supervisor" class="px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button onclick="switchTab('admin')" data-tab="admin" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2 mr-auto border border-amber-500/40">
+          <i class="fa-solid fa-crown text-amber-400"></i>
+          <span>حساب المدير العام</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none px-4 sm:px-0 no-print"></div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 no-print">
+
+    <!-- Side Alert Banner for Deferred Patients (Malaria & Virology Staff + Supervisor) -->
+    <div id="sideDeferredAlertBanner" class="hidden mb-5 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-extrabold text-base shrink-0">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+        </div>
+        <div>
+          <div class="text-sm font-extrabold text-amber-950 flex items-center gap-2">
+            <span>تنبيه المراجعين المؤجلين (مختبر الملاريا والفيروسات)</span>
+            <span id="sideDeferredCountBadge" class="bg-amber-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <p class="text-xs text-amber-800 mt-0.5">يوجد مراجعون مؤجلون في خانة "المراجع المؤجل"؛ يمكنك إعادتهم إلى قسمهم عند رفع التأجيل.</p>
+        </div>
+      </div>
+      <div id="sideDeferredNamesPreview" class="flex flex-wrap gap-1.5 text-xs"></div>
+    </div>
+
+    <!-- Access Denied Banner -->
+    <div id="accessDeniedBanner" class="hidden bg-rose-50 border-2 border-rose-200 rounded-2xl p-8 text-center max-w-2xl mx-auto my-8 shadow-sm">
+      <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4 text-2xl">
+        <i class="fa-solid fa-ban"></i>
+      </div>
+      <h2 class="text-xl font-extrabold text-rose-950" id="accessDeniedTitle">تم تقييد الوصول إلى هذا القسم</h2>
+      <p class="text-sm text-rose-800 mt-2 leading-relaxed" id="accessDeniedDesc">
+        الحساب النشط حالياً لا يمتلك صلاحية الدخول إلى هذا القسم وفق إعدادات المدير العام.
+      </p>
+      <div class="mt-5 inline-flex items-center gap-2 text-xs font-bold text-rose-700 bg-rose-100/80 px-4 py-2 rounded-xl">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>لتعديل الصلاحيات، انتقل إلى "حساب المدير العام" من القائمة العلوية</span>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 1: صالة الانتظار                                              -->
+    <!-- ===================================================================== -->
+    <section id="view-waiting" class="view-section space-y-6">
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-medical-700 bg-medical-50 px-3 py-1 rounded-full mb-2">
+            <i class="fa-solid fa-ticket"></i> نظام ادارة مركز فحص الوافدين • صالة الانتظار
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">صالة الانتظار وشاشة النداء إلى المنصة</h2>
+          <p class="text-sm text-slate-500 mt-1">يُعرض الرقم المستدعى حالياً من قبل المنصة بشكل بارز ليتوجه المراجع إلى المنصة، مع إمكانية حجز رقم جديد وطباعة الكوبون.</p>
+        </div>
+        <button onclick="issueNewTicket()" class="w-full md:w-auto bg-medical-600 hover:bg-medical-700 active:scale-[0.99] text-white font-bold px-6 py-3.5 rounded-xl shadow-md shadow-medical-600/20 transition flex items-center justify-center gap-2.5 text-base">
+          <i class="fa-solid fa-plus-circle text-lg"></i>
+          <span>حجز رقم انتظار وطباعة كوبون</span>
+        </button>
+      </div>
+
+      <!-- Featured Called Number by Platform -->
+      <div class="bg-gradient-to-l from-medical-900 via-slate-900 to-slate-950 text-white rounded-2xl p-6 shadow-lg border border-medical-700/50">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div class="space-y-2 text-center md:text-right">
+            <span class="inline-flex items-center gap-2 text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-3 py-1 rounded-full">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+              <span>الرقم المستدعى الآن من قبل المنصة</span>
+            </span>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-200">يرجى من المراجع صاحب الرقم أدناه التوجه فوراً إلى قسم المنصة</h3>
+            <p id="calledTicketDetails" class="text-xs text-slate-400">بانتظار استدعاء رقم من قبل موظف المنصة</p>
+          </div>
+          <div class="bg-white text-slate-950 rounded-2xl px-8 py-4 text-center shadow-xl border-4 border-emerald-400 min-w-[190px]">
+            <div class="text-[11px] font-extrabold text-medical-700 uppercase">الرقم المستدعى</div>
+            <div id="platformCalledNumberDisplay" class="text-4xl sm:text-5xl font-extrabold tracking-wider mt-1 text-slate-950">---</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Live Display Screen -->
+        <div class="lg:col-span-2 bg-slate-900 text-white rounded-2xl p-6 shadow-lg border border-slate-800">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h3 class="font-bold text-lg">شاشة عرض أرقام الدور والمراجعين</h3>
+            </div>
+            <span class="text-xs text-slate-400">تحديث فوري</span>
+          </div>
+
+          <div id="waitingDisplayGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Flow Guide -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+          <h3 class="font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-route text-medical-600"></i>
+            <span>مسار المراجع في المركز</span>
+          </h3>
+          <ol class="space-y-2.5 text-xs sm:text-sm text-slate-600">
+            <li class="flex items-start gap-2.5"><span class="w-6 h-6 rounded-full bg-medical-100 text-medical-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span><span><strong>صالة الانتظار:</strong> حجز رقم دور وطباعة الكوبون ومتابعة الرقم المستدعى.</span></li>
+            <li class="flex items-start gap-2.5"><span class="w-6 h-6 rounded-full bg-medical-100 text-medical-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span><span><strong>قسم المنصة:</strong> استدعاء الرقم وتسجيل البيانات وتحديد التحاليل والرسوم.</span></li>
+            <li class="flex items-start gap-2.5"><span class="w-6 h-6 rounded-full bg-medical-100 text-medical-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span><span><strong>قسم الحسابات:</strong> تأكيد الدفع مع رقم وصل الدفع أو إرجاع المراجع للمنصة مع السبب.</span></li>
+            <li class="flex items-start gap-2.5"><span class="w-6 h-6 rounded-full bg-medical-100 text-medical-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">4</span><span><strong>سحب الدم:</strong> توليد التسلسل والباركود وتسجيل تاريخ السحب.</span></li>
+            <li class="flex items-start gap-2.5"><span class="w-6 h-6 rounded-full bg-medical-100 text-medical-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">5</span><span><strong>المعالجة والتدقيق:</strong> عرض وتعديل المعلومات قبل الإرسال للمختبرات.</span></li>
+            <li class="flex items-start gap-2.5"><span class="w-6 h-6 rounded-full bg-medical-100 text-medical-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">6</span><span><strong>مختبر الملاريا والفيروسات ومسؤول المختبر:</strong> إدخال النتائج، التأجيل أو إعادة السحب، عرض الجدول وتصدير Excel.</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 2: قسم المنصة                                                 -->
+    <!-- ===================================================================== -->
+    <section id="view-platform" class="view-section hidden space-y-6">
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">قسم المنصة وتحديد التحاليل وإدارة الحجوزات</h2>
+          <p class="text-sm text-slate-500 mt-1">استدعاء أرقام الانتظار (ويظهر الرقم المستدعى فوراً في شاشة الانتظار)، أو رفض الحجز، أو استقبال مراجعي إعادة السحب / المرتجعين من الحسابات.</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs">
+          <div class="text-slate-500">الموظف المُسجّل حالياً:</div>
+          <div id="platformCurrentStaffLabel" class="font-bold text-medical-700 text-sm mt-0.5"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Sidebar: Waiting Tickets + Redraw Queue ("مراجعين اعادة السحب") -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+            <h3 class="font-bold text-slate-900 mb-3 flex items-center justify-between">
+              <span>أرقام الانتظار والمرتجعون</span>
+              <span id="platformQueueCount" class="text-xs bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full font-bold">0</span>
+            </h3>
+            <div id="platformTicketList" class="space-y-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Side Box: مراجعين اعادة السحب -->
+          <div class="bg-rose-50/70 rounded-2xl p-5 shadow-sm border-2 border-rose-200">
+            <h3 class="font-extrabold text-rose-950 mb-2 flex items-center justify-between">
+              <span class="flex items-center gap-2"><i class="fa-solid fa-rotate-left text-rose-600"></i>مراجعين اعادة السحب</span>
+              <span id="platformRedrawCount" class="text-xs bg-rose-600 text-white px-2.5 py-0.5 rounded-full font-extrabold">0</span>
+            </h3>
+            <p class="text-[11px] text-rose-800 mb-3">يمكن رفع شارة إعادة السحب ليتابع المراجع في المنصة كحالة اعتيادية.</p>
+            <div id="platformRedrawList" class="space-y-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Patient Intake & Test Selection Form -->
+        <div class="lg:col-span-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+          <div id="platformEmptyState" class="text-center py-12 text-slate-400">
+            <i class="fa-solid fa-hand-pointer text-4xl mb-3 text-slate-300"></i>
+            <p class="font-semibold text-slate-600">اختر رقم انتظار أو مراجعاً لاستدعائه وعرض رقمه في شاشة الانتظار</p>
+            <p class="text-xs mt-1">أو قم بإصدار رقم جديد من صالة الانتظار</p>
+          </div>
+
+          <form id="platformForm" onsubmit="submitPlatformForm(event)" class="hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+              <div>
+                <span class="text-xs text-slate-500">جاري تسجيل / استدعاء البطاقة رقم:</span>
+                <div class="flex items-center gap-2.5 mt-0.5">
+                  <h3 id="formTicketNumber" class="text-2xl font-extrabold text-medical-700">A-101</h3>
+                  <span id="formRedrawBadge" class="hidden text-xs font-extrabold bg-rose-100 text-rose-800 border border-rose-300 px-2.5 py-0.5 rounded-full">إعادة سحب</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="clearRedrawBtn" onclick="clearRedrawBadgeOnSelected()" class="hidden bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-extrabold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-check-circle"></i>
+                  <span>رفع شارة إعادة السحب</span>
+                </button>
+                <button type="button" onclick="openRejectBookingModal()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-ban"></i>
+                  <span>رفض الحجز</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Return reason alert if returned by Accounts or Lab -->
+            <div id="platformReturnAlert" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950"></div>
+
+            <!-- Dates Banner -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">تاريخ ووقت الحجز (صالة الانتظار)</label>
+                <input type="text" id="pBookingDate" readonly class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">تاريخ ووقت الدخول في المنصة <span class="text-rose-500">*</span></label>
+                <input type="text" id="pPlatformEntryDate" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-medical-800 focus:border-medical-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم المريض الكامل <span class="text-rose-500">*</span></label>
+                <input type="text" id="pName" required placeholder="مثال: علي حسين عبد الله" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-medical-600 focus:ring-2 focus:ring-medical-500/20" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">الجنسية <span class="text-rose-500">*</span></label>
+                <input type="text" id="pNationality" required list="nationalitiesList" placeholder="مثال: عراقي، هندي، مصري..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-medical-600 focus:ring-2 focus:ring-medical-500/20" />
+                <datalist id="nationalitiesList">
+                  <option value="عراقي">
+                  <option value="هندي">
+                  <option value="باكستاني">
+                  <option value="مصري">
+                  <option value="أردني">
+                  <option value="سوري">
+                  <option value="بنغلاديشي">
+                  <option value="فلبيني">
+                </datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">الجنس <span class="text-rose-500">*</span></label>
+                <select id="pGender" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-medical-600">
+                  <option value="ذكر">ذكر (Male)</option>
+                  <option value="أنثى">أنثى (Female)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم الجواز (Passport No.) <span class="text-rose-500">*</span></label>
+                <input type="text" id="pPassport" required placeholder="مثال: A12345678" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase focus:outline-none focus:border-medical-600 focus:ring-2 focus:ring-medical-500/20" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">العمر / رقم الهاتف</label>
+                <input type="text" id="pInfo" placeholder="34 سنة - 0770..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-medical-600 focus:ring-2 focus:ring-medical-500/20" />
+              </div>
+            </div>
+
+            <!-- Test Selection -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-2">تحديد التحاليل المطلوبة <span class="text-rose-500">*</span></label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="cursor-pointer border border-slate-200 rounded-xl p-3.5 hover:border-medical-500 transition flex items-start gap-3 has-[:checked]:border-medical-600 has-[:checked]:bg-medical-50/60">
+                  <input type="radio" name="testType" value="malaria" onchange="handleTestTypeChange()" class="mt-1 accent-medical-600" checked>
+                  <div>
+                    <div class="font-bold text-sm text-slate-900">فحص الملاريا</div>
+                    <div class="text-xs text-slate-500 mt-0.5">يُحوّل لمختبر الملاريا</div>
+                  </div>
+                </label>
+
+                <label class="cursor-pointer border border-slate-200 rounded-xl p-3.5 hover:border-medical-500 transition flex items-start gap-3 has-[:checked]:border-medical-600 has-[:checked]:bg-medical-50/60">
+                  <input type="radio" name="testType" value="virology" onchange="handleTestTypeChange()" class="mt-1 accent-medical-600">
+                  <div>
+                    <div class="font-bold text-sm text-slate-900">فحص الفيروسات</div>
+                    <div class="text-xs text-slate-500 mt-0.5">HIV • HCV • HBsAg</div>
+                  </div>
+                </label>
+
+                <label class="cursor-pointer border border-slate-200 rounded-xl p-3.5 hover:border-medical-500 transition flex items-start gap-3 has-[:checked]:border-medical-600 has-[:checked]:bg-medical-50/60">
+                  <input type="radio" name="testType" value="both" onchange="handleTestTypeChange()" class="mt-1 accent-medical-600">
+                  <div>
+                    <div class="font-bold text-sm text-slate-900">كلاهما معاً</div>
+                    <div class="text-xs text-slate-500 mt-0.5">ملاريا + فيروسات</div>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Sub-selection for Virology Panels -->
+              <div id="virologySubPanel" class="hidden mt-3 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-indigo-950"><i class="fa-solid fa-virus ml-1 text-indigo-600"></i>تحديد فحوصات الفيروسات:</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="applyVirologyPreset('hivOnly')" class="text-[11px] font-bold bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-lg transition">HIV فقط</button>
+                    <button type="button" onclick="applyVirologyPreset('hepatitisOnly')" class="text-[11px] font-bold bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-lg transition">التهاب الكبد (HCV + HBsAg)</button>
+                    <button type="button" onclick="applyVirologyPreset('all')" class="text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg transition">الكل</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-indigo-200 cursor-pointer">
+                    <input type="checkbox" id="vTest-hiv" value="HIV" onchange="updateSuggestedPriceFromPanels()" checked class="w-4 h-4 accent-indigo-600" />
+                    <span class="text-xs font-extrabold text-slate-800">فحص HIV</span>
+                  </label>
+                  <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-indigo-200 cursor-pointer">
+                    <input type="checkbox" id="vTest-hcv" value="HCV" onchange="updateSuggestedPriceFromPanels()" checked class="w-4 h-4 accent-indigo-600" />
+                    <span class="text-xs font-extrabold text-slate-800">فحص HCV</span>
+                  </label>
+                  <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-indigo-200 cursor-pointer">
+                    <input type="checkbox" id="vTest-hbsag" value="HBsAg" onchange="updateSuggestedPriceFromPanels()" checked class="w-4 h-4 accent-indigo-600" />
+                    <span class="text-xs font-extrabold text-slate-800">فحص HBsAg</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Variable Pricing & Case Status -->
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">تحديد الحالة والصلاحية المالية</label>
+                  <select id="pCaseStatus" onchange="handleCaseStatusChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-medical-600">
+                    <option value="normal">عادي (يُرحّل إلى قسم الحسابات للدفع)</option>
+                    <option value="urgent">طارئ (أولوية قصوى)</option>
+                    <option value="exempt">معفي من الرسوم (مباشر لسحب الدم)</option>
+                  </select>
+                  <p id="exemptAuthorityNote" class="text-[11px] text-amber-700 mt-1.5 hidden">
+                    <i class="fa-solid fa-triangle-exclamation"></i> سيُسجَّل اسمك كمسؤول مباشر عن منح هذه الحالة.
+                  </p>
+                  <p id="noExemptPermissionNote" class="text-[11px] text-rose-600 mt-1.5 hidden">
+                    <i class="fa-solid fa-lock"></i> خيارات (الطارئ / الإعفاء) معطلة لحسابك.
+                  </p>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                    سعر التحليل المتغير (دينار عراقي) <span class="text-rose-500">*</span>
+                  </label>
+                  <div class="relative">
+                    <input type="number" id="pAmount" min="0" step="250" value="15000" required class="w-full rounded-xl border border-medical-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:outline-none focus:border-medical-600" />
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">د.ع</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظة التسعير أو الإحالة (اختياري)</label>
+                <input type="text" id="pPricingNote" placeholder="مثال: تسعيرة فحص / ملاحظات..." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs focus:outline-none focus:border-medical-600" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2">
+              <button type="button" onclick="cancelPlatformSelection()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-semibold">
+                إلغاء
+              </button>
+              <button type="submit" class="bg-medical-600 hover:bg-medical-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span id="platformSubmitBtnText">اعتماد السعر وترحيل إلى قسم الحسابات</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Recently Referred / Rejected by Platform -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-slate-500"></i>
+            <span>الطلبات المُرحّلة أو المرفوضة من المنصة</span>
+          </h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-3 px-3">الرقم</th>
+                <th class="py-3 px-3">اسم المريض</th>
+                <th class="py-3 px-3">الجنسية / الجنس</th>
+                <th class="py-3 px-3">رقم الجواز</th>
+                <th class="py-3 px-3">تاريخ الحجز / الدخول</th>
+                <th class="py-3 px-3">التحاليل / السبب</th>
+                <th class="py-3 px-3">المبلغ</th>
+                <th class="py-3 px-3">الموظف والمرحلة</th>
+              </tr>
+            </thead>
+            <tbody id="platformReferredTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 3: قسم الحسابات (RECEIPT NO + RETURN TO PLATFORM WITH REASON) -->
+    <!-- ===================================================================== -->
+    <section id="view-accounts" class="view-section hidden space-y-6">
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">قسم الحسابات وتأكيد الرسوم وإرجاع المراجعين</h2>
+          <p class="text-sm text-slate-500 mt-1">يمكن تأكيد الدفع بإدخال <strong>رقم وصل الدفع</strong>، أو <strong>إرجاع المراجع إلى المنصة مع ذكر السبب</strong>.</p>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900">
+          <i class="fa-solid fa-receipt ml-1"></i>
+          <span>رقم وصل الدفع إلزامي لاعتماد الدفع وتحويل المريض لسحب الدم</span>
+        </div>
+      </div>
+
+      <div id="accountsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 4: قسم سحب الدم                                                -->
+    <!-- ===================================================================== -->
+    <section id="view-blood" class="view-section hidden space-y-6">
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">قسم سحب الدم والتسلسل الذاتي والباركود</h2>
+          <p class="text-sm text-slate-500 mt-1">يستقبل المرضى الذين تم تأكيد دفعهم أو إعفاؤهم، ويولّد تسلسلاً ذاتياً وباركوداً وتاريخ سحب ويحوّل إلى <strong>قسم المعالجة والتدقيق</strong>.</p>
+        </div>
+        <div class="bg-medical-50 border border-medical-200 rounded-xl px-4 py-2.5 text-xs text-medical-900 font-semibold">
+          <i class="fa-solid fa-barcode ml-1"></i>
+          <span>الخطوة التالية بعد السحب: قسم المعالجة والتدقيق</span>
+        </div>
+      </div>
+
+      <div id="bloodDrawList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Printed Sample Barcodes & Serials -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-barcode text-medical-600"></i>
+            <span>سجل التسلسل والباركود الصادر عن سحب الدم</span>
+          </h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">التسلسل / الباركود</th>
+                <th class="py-2.5 px-3">رقم الدور</th>
+                <th class="py-2.5 px-3">اسم المريض</th>
+                <th class="py-2.5 px-3">رقم الجواز</th>
+                <th class="py-2.5 px-3">الفحوصات</th>
+                <th class="py-2.5 px-3">تاريخ السحب</th>
+                <th class="py-2.5 px-3 text-center">طباعة الباركود</th>
+              </tr>
+            </thead>
+            <tbody id="bloodPrintedBarcodesTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 5: قسم المعالجة والتدقيق (FULL AUDIT & EDIT BEFORE LABS)     -->
+    <!-- ===================================================================== -->
+    <section id="view-processing" class="view-section hidden space-y-6">
+      <div class="bg-amber-950 text-white rounded-2xl p-6 shadow-md border border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full mb-2">
+            <i class="fa-solid fa-clipboard-check"></i> تدقيق وتعديل البيانات قبل الإرسال للمختبرات
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold">قسم المعالجة والتدقيق</h2>
+          <p class="text-xs sm:text-sm text-amber-100/80 mt-1">اختر المراجع لعرض جميع معلوماته وتعديلها عند الحاجة قبل إرسال العينة إلى مختبر الملاريا أو الفيروسات.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Samples Queue -->
+        <div class="lg:col-span-4 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+          <h3 class="font-bold text-slate-900 mb-3 flex items-center justify-between">
+            <span>العينات بانتظار التدقيق</span>
+            <span id="processingQueueCount" class="text-xs bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full font-bold">0</span>
+          </h3>
+          <div id="processingQueueList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Full Patient Audit & Edit Workspace -->
+        <div class="lg:col-span-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+          <div id="processingEmptyState" class="text-center py-12 text-slate-400">
+            <i class="fa-solid fa-file-pen text-4xl mb-3 text-slate-300"></i>
+            <p class="font-semibold text-slate-600">اختر مراجعاً من القائمة لعرض جميع معلوماته وتعديلها قبل الإرسال للمختبرات</p>
+          </div>
+
+          <form id="processingAuditForm" onsubmit="submitProcessingAuditForm(event)" class="hidden space-y-5">
+            <input type="hidden" id="procPatientId" />
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+              <div>
+                <span class="text-xs text-slate-500">تدقيق بيانات المراجع والعينة:</span>
+                <div class="flex items-center gap-2.5 mt-0.5">
+                  <h3 id="procTicketTitle" class="text-xl font-extrabold text-slate-900">A-103</h3>
+                  <span id="procSerialBadge" class="text-xs font-mono font-extrabold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg border border-amber-300">SMP-8843</span>
+                </div>
+              </div>
+              <span class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl font-bold">
+                إمكانية التعديل متاحة قبل الإرسال
+              </span>
+            </div>
+
+            <!-- Read-only operational metadata -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+              <div><span class="text-slate-500 block">تاريخ الحجز:</span><strong id="procMetaBooking" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-500 block">تاريخ السحب:</span><strong id="procMetaDraw" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-500 block">وصل الدفع / الحالة المالية:</span><strong id="procMetaReceipt" class="text-emerald-700">-</strong></div>
+            </div>
+
+            <!-- Editable Patient Information -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم المريض <span class="text-rose-500">*</span></label>
+                <input type="text" id="procEditName" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold focus:border-amber-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الجنسية <span class="text-rose-500">*</span></label>
+                <input type="text" id="procEditNationality" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold focus:border-amber-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الجنس <span class="text-rose-500">*</span></label>
+                <select id="procEditGender" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold focus:border-amber-600 focus:outline-none">
+                  <option value="ذكر">ذكر</option>
+                  <option value="أنثى">أنثى</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجواز <span class="text-rose-500">*</span></label>
+                <input type="text" id="procEditPassport" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono uppercase font-bold focus:border-amber-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">تسلسل العينة / الباركود <span class="text-rose-500">*</span></label>
+                <input type="text" id="procEditSerial" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono uppercase font-bold focus:border-amber-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">العمر / الهاتف</label>
+                <input type="text" id="procEditInfo" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-amber-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Editable Lab Tests -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <label class="block text-xs font-extrabold text-slate-800">تعديل / تدقيق الفحوصات المطلوبة للمختبرات:</label>
+              <div class="flex flex-wrap items-center gap-5 text-xs font-bold">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="procTestMalaria" class="w-4 h-4 accent-emerald-600" />
+                  <span>فحص الملاريا</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="procTestVirology" onchange="toggleProcVirologyPanels()" class="w-4 h-4 accent-indigo-600" />
+                  <span>فحص الفيروسات</span>
+                </label>
+              </div>
+              <div id="procVirologyPanelsBox" class="hidden pt-2 border-t border-slate-200 flex flex-wrap items-center gap-4 text-xs">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-indigo-900">
+                  <input type="checkbox" id="procVirHiv" class="w-4 h-4 accent-indigo-600" /><span>HIV</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-indigo-900">
+                  <input type="checkbox" id="procVirHcv" class="w-4 h-4 accent-indigo-600" /><span>HCV</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-indigo-900">
+                  <input type="checkbox" id="procVirHbsag" class="w-4 h-4 accent-indigo-600" /><span>HBsAg</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظة التدقيق والتعديلات</label>
+              <input type="text" id="procAuditNoteInput" placeholder="اكتب ملاحظات التدقيق أو سبب تعديل أي حقل..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs" />
+            </div>
+
+            <div class="flex items-center justify-between pt-2">
+              <button type="button" onclick="cancelProcessingSelection()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-50">
+                إلغاء
+              </button>
+              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-extrabold px-6 py-2.5 rounded-xl text-sm shadow-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>حفظ التعديلات وإرسال إلى قسم المختبرات</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 6: مختبر الملاريا (DEFERRED + REDRAW + EXCEL)               -->
+    <!-- ===================================================================== -->
+    <section id="view-malaria" class="view-section hidden space-y-6">
+      <div class="bg-emerald-950 text-white rounded-2xl p-6 shadow-md border border-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full mb-2">
+            <i class="fa-solid fa-mosquito"></i> مختبر الملاريا • تأجيل وإعادة سحب
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold">مختبر فحص الملاريا (Malaria Lab)</h2>
+          <p class="text-xs sm:text-sm text-emerald-200/80 mt-1">اعتماد النتيجة، أو تحويل المراجع إلى خانة "المراجع المؤجل"، أو اختيار "إعادة السحب" لإعادته إلى المنصة مباشرة.</p>
+        </div>
+        <button onclick="exportLabExcel('malaria')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-md transition flex items-center gap-2 shrink-0">
+          <i class="fa-solid fa-file-excel text-base"></i>
+          <span>تصدير نتائج الملاريا (Excel)</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Main Malaria Samples -->
+        <div class="lg:col-span-8">
+          <div id="malariaLabList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Side Panel: المراجع المؤجل + مراجعين اعادة السحب -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="bg-amber-50 rounded-2xl p-5 border-2 border-amber-300 shadow-sm">
+            <h3 class="font-extrabold text-amber-950 mb-2 flex items-center justify-between">
+              <span class="flex items-center gap-2"><i class="fa-solid fa-user-clock text-amber-600"></i>المراجع المؤجل</span>
+              <span class="deferred-count-pill text-xs bg-amber-600 text-white px-2.5 py-0.5 rounded-full font-extrabold">0</span>
+            </h3>
+            <p class="text-[11px] text-amber-800 mb-3">يمكن إعادة المراجع إلى قسمه نفسه بمجرد رفع التأجيل.</p>
+            <div class="deferred-sidebar-list space-y-2.5"></div>
+          </div>
+
+          <div class="bg-rose-50 rounded-2xl p-5 border-2 border-rose-200 shadow-sm">
+            <h3 class="font-extrabold text-rose-950 mb-2 flex items-center justify-between">
+              <span class="flex items-center gap-2"><i class="fa-solid fa-rotate-left text-rose-600"></i>مراجعين اعادة السحب</span>
+              <span class="redraw-count-pill text-xs bg-rose-600 text-white px-2.5 py-0.5 rounded-full font-extrabold">0</span>
+            </h3>
+            <p class="text-[11px] text-rose-800 mb-3">تمت إعادتهم إلى المنصة لإعادة السحب ويمكن رفع الشارة هناك.</p>
+            <div class="redraw-sidebar-list space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Malaria Archive -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-emerald-200/80 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <h3 class="font-extrabold text-base text-emerald-950 flex items-center gap-2">
+            <i class="fa-solid fa-folder-open text-emerald-600"></i>
+            <span>أرشيف نتائج مختبر الملاريا المحفوظة</span>
+          </h3>
+          <input type="text" id="malariaArchiveSearch" oninput="renderMalariaLab()" placeholder="بحث بالاسم أو التسلسل أو الجواز..." class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs w-full sm:w-64 focus:outline-none focus:border-emerald-600" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-emerald-50/70 text-emerald-950 text-xs border-y border-emerald-200">
+              <tr>
+                <th class="py-2.5 px-3">التسلسل</th>
+                <th class="py-2.5 px-3">اسم المريض</th>
+                <th class="py-2.5 px-3">رقم الجواز</th>
+                <th class="py-2.5 px-3">الجنسية</th>
+                <th class="py-2.5 px-3">تاريخ السحب</th>
+                <th class="py-2.5 px-3">النتيجة</th>
+                <th class="py-2.5 px-3">الفاحص</th>
+              </tr>
+            </thead>
+            <tbody id="malariaArchiveTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 7: مختبر الفيروسات (DEFERRED + REDRAW + EXCEL)              -->
+    <!-- ===================================================================== -->
+    <section id="view-virology" class="view-section hidden space-y-6">
+      <div class="bg-indigo-950 text-white rounded-2xl p-6 shadow-md border border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-full mb-2">
+            <i class="fa-solid fa-virus"></i> مختبر الفيروسات • تأجيل وإعادة سحب
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold">مختبر الفيروسات (HIV • HCV • HBsAg)</h2>
+          <p class="text-xs sm:text-sm text-indigo-200/80 mt-1">اعتماد النتائج، أو تحويل المراجع إلى خانة "المراجع المؤجل"، أو اختيار "إعادة السحب" لإعادته إلى المنصة مباشرة.</p>
+        </div>
+        <button onclick="exportLabExcel('virology')" class="bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-md transition flex items-center gap-2 shrink-0">
+          <i class="fa-solid fa-file-excel text-base"></i>
+          <span>تصدير نتائج الفيروسات (Excel)</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Main Virology Samples -->
+        <div class="lg:col-span-8">
+          <div id="virologyLabList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Side Panel: المراجع المؤجل + مراجعين اعادة السحب -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="bg-amber-50 rounded-2xl p-5 border-2 border-amber-300 shadow-sm">
+            <h3 class="font-extrabold text-amber-950 mb-2 flex items-center justify-between">
+              <span class="flex items-center gap-2"><i class="fa-solid fa-user-clock text-amber-600"></i>المراجع المؤجل</span>
+              <span class="deferred-count-pill text-xs bg-amber-600 text-white px-2.5 py-0.5 rounded-full font-extrabold">0</span>
+            </h3>
+            <p class="text-[11px] text-amber-800 mb-3">يمكن إعادة المراجع إلى قسمه نفسه بمجرد رفع التأجيل.</p>
+            <div class="deferred-sidebar-list space-y-2.5"></div>
+          </div>
+
+          <div class="bg-rose-50 rounded-2xl p-5 border-2 border-rose-200 shadow-sm">
+            <h3 class="font-extrabold text-rose-950 mb-2 flex items-center justify-between">
+              <span class="flex items-center gap-2"><i class="fa-solid fa-rotate-left text-rose-600"></i>مراجعين اعادة السحب</span>
+              <span class="redraw-count-pill text-xs bg-rose-600 text-white px-2.5 py-0.5 rounded-full font-extrabold">0</span>
+            </h3>
+            <p class="text-[11px] text-rose-800 mb-3">تمت إعادتهم إلى المنصة لإعادة السحب ويمكن رفع الشارة هناك.</p>
+            <div class="redraw-sidebar-list space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Virology Archive -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-indigo-200/80 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <h3 class="font-extrabold text-base text-indigo-950 flex items-center gap-2">
+            <i class="fa-solid fa-folder-open text-indigo-600"></i>
+            <span>أرشيف نتائج مختبر الفيروسات المحفوظة</span>
+          </h3>
+          <input type="text" id="virologyArchiveSearch" oninput="renderVirologyLab()" placeholder="بحث بالاسم أو التسلسل أو الجواز..." class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs w-full sm:w-64 focus:outline-none focus:border-indigo-600" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-indigo-50/70 text-indigo-950 text-xs border-y border-indigo-200">
+              <tr>
+                <th class="py-2.5 px-3">التسلسل</th>
+                <th class="py-2.5 px-3">اسم المريض</th>
+                <th class="py-2.5 px-3">رقم الجواز</th>
+                <th class="py-2.5 px-3">الجنسية</th>
+                <th class="py-2.5 px-3">تاريخ السحب</th>
+                <th class="py-2.5 px-3">النتائج</th>
+                <th class="py-2.5 px-3">الفاحص</th>
+              </tr>
+            </thead>
+            <tbody id="virologyArchiveTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 8: قسم مسؤول المختبر (CONSOLIDATED TABLE + COLORS + EXCEL)    -->
+    <!-- ===================================================================== -->
+    <section id="view-lab_supervisor" class="view-section hidden space-y-6">
+      <div class="bg-gradient-to-l from-cyan-950 via-slate-900 to-slate-900 text-white rounded-2xl p-6 shadow-lg border border-cyan-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 px-3 py-1 rounded-full mb-2">
+            <i class="fa-solid fa-user-doctor"></i> قسم مسؤول المختبر • جدول نتائج الملاريا والفيروسات
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold">قسم مسؤول المختبر</h2>
+          <p class="text-xs sm:text-sm text-cyan-100/80 mt-1">عرض نتائج الملاريا والفيروسات في جدول موحد (كل فيروس في عمود مستقل)، وتلوين الإيجابي بالأحمر والسلبي بالأزرق، وتصدير النتائج إلى Excel.</p>
+        </div>
+        <button onclick="exportSupervisorResultsExcel()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-md transition flex items-center gap-2 shrink-0">
+          <i class="fa-solid fa-file-excel text-base"></i>
+          <span>استخراج النتائج على شكل إكسل (Excel)</span>
+        </button>
+      </div>
+
+      <!-- Color Legend -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="font-bold text-slate-700">دليل ألوان النتائج:</span>
+          <span class="inline-flex items-center gap-1.5 font-extrabold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded-lg">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <span>نتيجة سالبة (اللون الأزرق)</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-extrabold text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-lg">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+            <span>نتيجة إيجابية / موجبة (اللون الأحمر)</span>
+          </span>
+        </div>
+        <input type="text" id="supervisorSearchInput" oninput="renderLabSupervisor()" placeholder="بحث بالاسم أو التسلسل أو الجواز..." class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs w-full sm:w-64 focus:outline-none focus:border-cyan-600" />
+      </div>
+
+      <!-- Consolidated Results Table -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right border-collapse">
+            <thead class="bg-slate-900 text-white text-xs">
+              <tr>
+                <th class="py-3.5 px-3 border-l border-slate-700">تسلسل المريض</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">اسم المريض</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">تاريخ السحب</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">الجنس</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">الجنسية</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">رقم الجواز</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">نتيجة الملاريا</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">HIV</th>
+                <th class="py-3.5 px-3 border-l border-slate-700">HCV</th>
+                <th class="py-3.5 px-3">HBsAg</th>
+              </tr>
+            </thead>
+            <tbody id="supervisorResultsTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 9: حساب المدير العام                                           -->
+    <!-- ===================================================================== -->
+    <section id="view-admin" class="view-section hidden space-y-6">
+      <div class="bg-gradient-to-l from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-lg border border-slate-700">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full mb-2">
+              <i class="fa-solid fa-crown"></i> صلاحية الإشراف الكامل
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold">لوحة المدير العام وإدارة الصلاحيات والرقابة</h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">إدارة الموظفين والصلاحيات وتقارير Excel وسجل التدقيق.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportSupervisorResultsExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>إكسيل النتائج</span>
+            </button>
+            <button onclick="openStaffModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-user-plus"></i>
+              <span>إضافة موظف</span>
+            </button>
+            <button onclick="resetDemoData()" class="bg-slate-700 hover:bg-slate-600 text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-600 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-rotate-right"></i>
+              <span>إعادة ضبط</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="adminStatsGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 mt-6 pt-5 border-t border-slate-700/80"></div>
+      </div>
+
+      <!-- Staff Management -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <h3 class="font-extrabold text-lg text-slate-900">إدارة الموظفين وصلاحيات الأقسام</h3>
+          <button onclick="openStaffModal()" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition inline-flex items-center gap-1.5 self-start">
+            <i class="fa-solid fa-plus"></i>
+            <span>موظف جديد</span>
+          </button>
+        </div>
+
+        <div id="deptStaffingOverview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5"></div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-3 px-3">الاسم</th>
+                <th class="py-3 px-3">المسمى الوظيفي</th>
+                <th class="py-3 px-3">رمز الدخول</th>
+                <th class="py-3 px-3 text-center">الحالة</th>
+                <th class="py-3 px-3">القسم المخصص</th>
+                <th class="py-3 px-3 text-center">صلاحية الإعفاء</th>
+                <th class="py-3 px-3 text-center">إدارة</th>
+              </tr>
+            </thead>
+            <tbody id="adminStaffTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Master Patients Table -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <h3 class="font-extrabold text-lg text-slate-900">السجل الشامل للمرضى</h3>
+          <input type="text" id="adminSearchInput" oninput="renderAll()" placeholder="بحث بالاسم أو التسلسل أو الجواز..." class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm w-full sm:w-64 focus:outline-none focus:border-medical-600" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-y border-slate-200">
+              <tr>
+                <th class="py-3 px-3">البطاقة / التسلسل</th>
+                <th class="py-3 px-3">اسم المريض</th>
+                <th class="py-3 px-3">الجنسية / الجنس</th>
+                <th class="py-3 px-3">رقم الجواز</th>
+                <th class="py-3 px-3">المرحلة</th>
+                <th class="py-3 px-3">وصل الدفع</th>
+                <th class="py-3 px-3 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="adminMasterTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Audit Log -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-lg text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-file-shield text-amber-600"></i>
+            <span>سجل التدقيق والرقابة (Audit Log)</span>
+          </h3>
+          <span id="auditCountBadge" class="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full">0 سجل</span>
+        </div>
+        <div id="auditLogList" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS                                                                -->
+  <!-- ===================================================================== -->
+  <!-- Waiting Coupon Modal -->
+  <div id="couponPrintModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 no-print">
+        <h3 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-print text-medical-600"></i><span>كوبون رقم الانتظار</span></h3>
+        <button onclick="closeCouponModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="printableCouponArea" class="bg-slate-50 border-2 border-dashed border-slate-400 rounded-xl p-5 text-center space-y-3">
+        <div class="text-xs font-extrabold text-slate-700">نظام ادارة مركز فحص الوافدين • صالة الانتظار</div>
+        <div class="border-y border-slate-300 py-3">
+          <div class="text-[11px] text-slate-500 font-bold">رقم الدور</div>
+          <div id="couponTicketCode" class="text-4xl font-extrabold text-slate-950 tracking-wider mt-1">A-106</div>
+        </div>
+        <div class="text-xs text-slate-700"><div><span class="text-slate-500">تاريخ الحجز:</span> <strong id="couponBookingDate">-</strong></div></div>
+        <div class="pt-2 flex flex-col items-center">
+          <div id="couponBarcodeBars" class="flex items-end justify-center gap-[2px] h-10 bg-white px-3 py-1.5 border border-slate-300 rounded"></div>
+          <span id="couponBarcodeText" class="font-mono text-[10px] text-slate-600 mt-1">*A-106*</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 no-print">
+        <button onclick="closeCouponModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold">إغلاق</button>
+        <button onclick="window.print()" class="bg-medical-600 hover:bg-medical-700 text-white font-extrabold px-5 py-2 rounded-xl text-xs shadow-sm flex items-center gap-2"><i class="fa-solid fa-print"></i><span>طباعة الكوبون</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sample Serial & Barcode Modal -->
+  <div id="sampleLabelPrintModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 no-print">
+        <h3 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-barcode text-medical-600"></i><span>طباعة باركود وتسلسل العينة</span></h3>
+        <button onclick="closeSampleLabelModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 no-print text-xs grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">قياس الملصق</label>
+          <select id="barcodeLabelSize" onchange="applyBarcodeLabelSize()" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold">
+            <option value="50mm|30mm" selected>50 × 30 مم</option>
+            <option value="60mm|40mm">60 × 40 مم</option>
+            <option value="80mm|auto">80 مم حراري</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">عدد النسخ</label>
+          <input type="number" id="barcodeCopiesCount" min="1" max="10" value="1" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold" />
+        </div>
+      </div>
+      <div id="printableSampleLabelArea" class="bg-white border-2 border-dashed border-slate-400 rounded-xl p-3.5 text-center space-y-2">
+        <div class="text-[10px] font-extrabold text-slate-700">نظام ادارة مركز فحص الوافدين • سحب الدم</div>
+        <div class="border-y border-slate-300 py-1.5">
+          <div class="text-[9px] text-slate-500 font-bold">التسلسل الذاتي</div>
+          <div id="labelSampleSerial" class="text-xl font-extrabold font-mono text-slate-950 tracking-wider">SMP-8843</div>
+        </div>
+        <div class="text-[11px] text-slate-800 space-y-0.5 text-right">
+          <div class="flex justify-between"><span class="text-slate-500">الدور:</span><strong id="labelTicketCode">A-103</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">المريض:</span><strong id="labelPatientName">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">الجواز:</span><strong id="labelPassport" class="font-mono">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">الفحوصات:</span><strong id="labelTests">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">السحب:</span><strong id="labelDrawDate">-</strong></div>
+        </div>
+        <div class="pt-1.5 flex flex-col items-center">
+          <div id="labelBarcodeBars" class="flex items-end justify-center gap-[2px] h-9 bg-white px-2 py-1 border border-slate-300 rounded w-full max-w-[220px]"></div>
+          <span id="labelBarcodeText" class="font-mono text-[10px] font-bold text-slate-800 mt-0.5">*SMP-8843*</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 no-print">
+        <button onclick="closeSampleLabelModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold">إغلاق</button>
+        <button onclick="printSampleLabelNow()" class="bg-medical-600 hover:bg-medical-700 text-white font-extrabold px-5 py-2 rounded-xl text-xs shadow-sm flex items-center gap-2"><i class="fa-solid fa-barcode"></i><span>طباعة الباركود</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reject Booking Modal (Platform) -->
+  <div id="rejectBookingModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-extrabold text-rose-900 flex items-center gap-2"><i class="fa-solid fa-ban text-rose-600"></i><span>رفض حجز رقم الانتظار</span></h3>
+        <button onclick="closeRejectBookingModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="confirmRejectBooking(event)" class="space-y-4">
+        <p class="text-xs text-slate-600">رفض البطاقة رقم <strong id="rejectTicketLabel" class="text-rose-700">A-101</strong> مع توثيق السبب:</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">سبب الرفض <span class="text-rose-500">*</span></label>
+          <input type="text" id="rejectReasonInput" required placeholder="مثال: مراجع بدون مستمسكات / خطأ بالحجز..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-rose-500 focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeRejectBookingModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold px-5 py-2 rounded-xl text-xs shadow-sm">تأكيد الرفض</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Accounts Return to Platform Modal -->
+  <div id="returnToPlatformModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-extrabold text-amber-950 flex items-center gap-2"><i class="fa-solid fa-arrow-rotate-left text-amber-600"></i><span>إرجاع المراجع إلى المنصة</span></h3>
+        <button onclick="closeReturnToPlatformModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="confirmReturnToPlatform(event)" class="space-y-4">
+        <input type="hidden" id="returnPatientId" />
+        <p class="text-xs text-slate-600">سيتم إرجاع المراجع <strong id="returnPatientNameLabel" class="text-slate-900">-</strong> إلى قسم المنصة مع توثيق السبب.</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">سبب الإرجاع إلى المنصة <span class="text-rose-500">*</span></label>
+          <input type="text" id="returnReasonInput" required placeholder="مثال: خطأ في الفحص المحدد أو المبلغ / نقص في بيانات الجواز..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeReturnToPlatformModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-extrabold px-5 py-2 rounded-xl text-xs shadow-sm">تأكيد الإرجاع للمنصة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Edit Modal -->
+  <div id="adminEditModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="font-extrabold text-slate-900">تعديل إداري شامل (المدير العام)</h3>
+          <p id="modalTicketSubtitle" class="text-xs text-slate-500">بطاقة رقم A-101</p>
+        </div>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="adminEditForm" onsubmit="saveAdminOverride(event)" class="space-y-4">
+        <input type="hidden" id="editPatientId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم المريض</label>
+            <input type="text" id="editPatientName" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الجنسية</label>
+            <input type="text" id="editPatientNationality" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الجنس</label>
+            <select id="editPatientGender" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="ذكر">ذكر</option>
+              <option value="أنثى">أنثى</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجواز</label>
+            <input type="text" id="editPatientPassport" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التسلسل الذاتي للعينة</label>
+            <input type="text" id="editSampleSerial" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم وصل الدفع</label>
+            <input type="text" id="editReceiptNo" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3.5">
+          <label class="block text-xs font-extrabold text-amber-900 mb-1">سبب التعديل الإداري <span class="text-rose-600">*</span></label>
+          <input type="text" id="editReason" required placeholder="سبب التعديل..." class="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAdminModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold">إلغاء</button>
+          <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-5 py-2 rounded-xl text-sm shadow-sm">حفظ التعديل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Staff Permissions Modal -->
+  <div id="staffPermissionsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="staffModalTitle" class="font-extrabold text-slate-900">تحديث بيانات وصلاحيات الحساب</h3>
+          <p class="text-xs text-slate-500">صلاحية المدير العام</p>
+        </div>
+        <button onclick="closeStaffModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form id="staffPermissionsForm" onsubmit="saveStaffPermissions(event)" class="space-y-4">
+        <input type="hidden" id="staffEditId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل <span class="text-rose-500">*</span></label>
+            <input type="text" id="staffInputName" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المسمى الوظيفي <span class="text-rose-500">*</span></label>
+            <input type="text" id="staffInputRole" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رمز الدخول <span class="text-rose-500">*</span></label>
+          <input type="password" id="staffInputPassword" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+        </div>
+
+        <div id="staffActiveToggleWrap" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-extrabold text-slate-800">تفعيل الحساب</div>
+          <input type="checkbox" id="staffInputActive" class="w-5 h-5 accent-medical-600" checked />
+        </div>
+
+        <div id="staffDeptSelectionWrap">
+          <label class="block text-xs font-extrabold text-slate-800 mb-2">تخصيص القسم:</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-waiting" value="waiting" class="accent-medical-600" /><span>1. صالة الانتظار</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-platform" value="platform" class="accent-medical-600" /><span>2. قسم المنصة</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-accounts" value="accounts" class="accent-medical-600" /><span>3. قسم الحسابات</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-blood" value="blood" class="accent-medical-600" /><span>4. سحب الدم</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-processing" value="processing" class="accent-medical-600" /><span>5. المعالجة والتدقيق</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-malaria" value="malaria" class="accent-medical-600" /><span>6. مختبر الملاريا</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-virology" value="virology" class="accent-medical-600" /><span>7. مختبر الفيروسات</span></label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer"><input type="radio" name="staffSingleDept" id="perm-lab_supervisor" value="lab_supervisor" class="accent-medical-600" /><span>8. مسؤول المختبر</span></label>
+          </div>
+        </div>
+
+        <div id="staffExemptPermWrap" class="p-3 rounded-xl bg-amber-50/80 border border-amber-200">
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-extrabold text-amber-950">
+            <input type="checkbox" id="perm-canExempt" class="w-4 h-4 accent-amber-600" />
+            <span>صلاحية منح الإعفاء المالي أو الطوارئ في المنصة</span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" id="deleteStaffBtn" onclick="deleteStaffAccount()" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">حذف الحساب</button>
+          <div class="flex items-center gap-2 mr-auto">
+            <button type="button" onclick="closeStaffModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="bg-medical-600 hover:bg-medical-700 text-white font-bold px-5 py-2 rounded-xl text-sm shadow-sm">حفظ</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Staff Login Modal -->
+  <div id="staffLoginModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-extrabold text-slate-900">تسجيل الدخول إلى محطة العمل</h3>
+        <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="submitStaffLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">اختر الحساب</label>
+          <select id="loginUserSelect" onchange="document.getElementById('loginPasswordError').classList.add('hidden')" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-900"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">كلمة المرور <span class="text-rose-500">*</span></label>
+          <input type="password" id="loginPasswordInput" required placeholder="••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono" />
+          <p id="loginPasswordError" class="hidden text-xs font-bold text-rose-600 mt-1.5">كلمة المرور غير صحيحة!</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeLoginModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold">إلغاء</button>
+          <button type="submit" class="bg-medical-600 hover:bg-medical-700 text-white font-bold px-5 py-2 rounded-xl text-sm shadow-sm">دخول آمن</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'arrival_screening_center_v5';
+    let currentTab = 'waiting';
+    let selectedTicketId = null;
+    let selectedProcessingId = null;
+    let activeUserId = 'adm-1';
+
+    function getNowDateTimeString() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('ar-IQ', { year: 'numeric', month: '2-digit', day: '2-digit' });
+      const timeStr = now.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+      return `${dateStr} ${timeStr}`;
+    }
+
+    function renderBarcodeBars(containerId, codeStr) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const clean = String(codeStr || '0000');
+      const widths = [2, 4, 1, 3, 2, 1, 4, 2, 3, 1, 2, 4, 1, 2, 3, 2, 1, 3];
+      let html = '';
+      for (let i = 0; i < clean.length * 4; i++) {
+        const charCode = clean.charCodeAt(i % clean.length);
+        const w = widths[(charCode + i) % widths.length];
+        const isDark = ((charCode + i) % 3) !== 0;
+        html += `<span style="display:inline-block;width:${w}px;height:100%;background:${isDark ? '#0f172a' : 'transparent'};"></span>`;
+      }
+      container.innerHTML = html;
+    }
+
+    const getDefaultStaff = () => ([
+      {
+        id: 'adm-1',
+        name: 'د. طارق عبد الأمير',
+        role: 'المدير العام',
+        password: 'admin',
+        active: true,
+        isAdmin: true,
+        assignedDept: 'admin',
+        permissions: {
+          waiting: true, platform: true, accounts: true, blood: true,
+          processing: true, malaria: true, virology: true, lab_supervisor: true, admin: true, canExempt: true
+        }
+      },
+      {
+        id: 'plt-1',
+        name: 'سارة علي',
+        role: 'موظفة منصة',
+        password: '111',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'platform',
+        permissions: {
+          waiting: false, platform: true, accounts: false, blood: false,
+          processing: false, malaria: false, virology: false, lab_supervisor: false, admin: false, canExempt: true
+        }
+      },
+      {
+        id: 'acc-1',
+        name: 'مصطفى حسن',
+        role: 'محاسب أول',
+        password: '333',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'accounts',
+        permissions: {
+          waiting: false, platform: false, accounts: true, blood: false,
+          processing: false, malaria: false, virology: false, lab_supervisor: false, admin: false, canExempt: false
+        }
+      },
+      {
+        id: 'bld-1',
+        name: 'زينب محمد',
+        role: 'فنية سحب دم',
+        password: '444',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'blood',
+        permissions: {
+          waiting: false, platform: false, accounts: false, blood: true,
+          processing: false, malaria: false, virology: false, lab_supervisor: false, admin: false, canExempt: false
+        }
+      },
+      {
+        id: 'prc-1',
+        name: 'علياء محمود',
+        role: 'مدقق معالجة وعينات',
+        password: '777',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'processing',
+        permissions: {
+          waiting: false, platform: false, accounts: false, blood: false,
+          processing: true, malaria: false, virology: false, lab_supervisor: false, admin: false, canExempt: false
+        }
+      },
+      {
+        id: 'mal-1',
+        name: 'د. حيدر الموسوي',
+        role: 'أخصائي مختبر الملاريا',
+        password: '555',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'malaria',
+        permissions: {
+          waiting: false, platform: false, accounts: false, blood: false,
+          processing: false, malaria: true, virology: false, lab_supervisor: false, admin: false, canExempt: false
+        }
+      },
+      {
+        id: 'vir-1',
+        name: 'د. مريم الساعدي',
+        role: 'أخصائية مختبر الفيروسات',
+        password: '666',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'virology',
+        permissions: {
+          waiting: false, platform: false, accounts: false, blood: false,
+          processing: false, malaria: false, virology: true, lab_supervisor: false, admin: false, canExempt: false
+        }
+      },
+      {
+        id: 'sup-1',
+        name: 'د. نبيل الخفاجي',
+        role: 'مسؤول المختبر',
+        password: '888',
+        active: true,
+        isAdmin: false,
+        assignedDept: 'lab_supervisor',
+        permissions: {
+          waiting: false, platform: false, accounts: false, blood: false,
+          processing: false, malaria: false, virology: false, lab_supervisor: true, admin: false, canExempt: false
+        }
+      }
+    ]);
+
+    const getInitialState = () => ({
+      ticketCounter: 105,
+      serialCounter: 8843,
+      calledTicketNumber: 'A-104',
+      calledTicketDetails: 'تم الاستدعاء من قسم المنصة — يرجى التوجه إلى المنصة',
+      staff: getDefaultStaff(),
+      patients: [
+        {
+          id: 'p-1',
+          ticket: 'A-101',
+          name: 'محمد جاسم الكعبي',
+          nationality: 'عراقي',
+          gender: 'ذكر',
+          passport: 'A4589201',
+          info: '41 سنة',
+          bookingDate: '2026/12/10 09:05 ص',
+          platformEntryDate: '2026/12/10 09:12 ص',
+          drawDate: '2026/12/10 09:28 ص',
+          stage: 'completed',
+          deferred: false,
+          deferredFromDept: '',
+          deferredReason: '',
+          redrawRequired: false,
+          redrawFromDept: '',
+          redrawReason: '',
+          receiptNo: 'RCP-5001',
+          tests: { malaria: true, virology: true, virologyPanels: { hiv: true, hcv: true, hbsag: true } },
+          caseStatus: 'normal',
+          paymentStatus: 'paid',
+          amount: 40000,
+          sampleBarcode: 'SMP-8841',
+          malariaStatus: 'completed',
+          malariaResult: 'سالب (Negative)',
+          virologyStatus: 'completed',
+          virologyResults: {
+            hiv: 'سالب (Non-Reactive)',
+            hcv: 'موجب (Reactive)',
+            hbsag: 'سالب (Non-Reactive)'
+          },
+          logs: {
+            issuedTime: '2026/12/10 09:05 ص',
+            platformBy: 'سارة علي (موظفة منصة)',
+            accountsBy: 'مصطفى حسن (محاسب أول)',
+            bloodBy: 'زينب محمد (فنية سحب دم)',
+            processingBy: 'علياء محمود (مدقق معالجة وعينات)',
+            malariaBy: 'د. حيدر الموسوي (أخصائي مختبر الملاريا)',
+            virologyBy: 'د. مريم الساعدي (أخصائية مختبر الفيروسات)'
+          }
+        },
+        {
+          id: 'p-2',
+          ticket: 'A-102',
+          name: 'فاطمة زهير العلي',
+          nationality: 'عراقي',
+          gender: 'أنثى',
+          passport: 'B9930114',
+          info: '29 سنة',
+          bookingDate: '2026/12/10 09:35 ص',
+          platformEntryDate: '2026/12/10 09:38 ص',
+          drawDate: '2026/12/10 09:50 ص',
+          stage: 'labs',
+          deferred: false,
+          deferredFromDept: '',
+          deferredReason: '',
+          redrawRequired: false,
+          redrawFromDept: '',
+          redrawReason: '',
+          receiptNo: 'RCP-5002',
+          tests: { malaria: true, virology: false, virologyPanels: { hiv: false, hcv: false, hbsag: false } },
+          caseStatus: 'normal',
+          paymentStatus: 'paid',
+          amount: 15000,
+          sampleBarcode: 'SMP-8842',
+          malariaStatus: 'pending',
+          malariaResult: '',
+          virologyStatus: 'none',
+          virologyResults: {},
+          logs: {
+            issuedTime: '2026/12/10 09:35 ص',
+            platformBy: 'سارة علي (موظفة منصة)',
+            accountsBy: 'مصطفى حسن (محاسب أول)',
+            bloodBy: 'زينب محمد (فنية سحب دم)',
+            processingBy: 'علياء محمود (مدقق معالجة وعينات)'
+          }
+        },
+        {
+          id: 'p-3',
+          ticket: 'A-103',
+          name: 'راجيش كومار',
+          nationality: 'هندي',
+          gender: 'ذكر',
+          passport: 'Z8841209',
+          info: '36 سنة',
+          bookingDate: '2026/12/10 10:00 ص',
+          platformEntryDate: '2026/12/10 10:02 ص',
+          drawDate: '2026/12/10 10:12 ص',
+          stage: 'processing',
+          deferred: false,
+          deferredFromDept: '',
+          deferredReason: '',
+          redrawRequired: false,
+          redrawFromDept: '',
+          redrawReason: '',
+          receiptNo: 'RCP-5003',
+          tests: { malaria: false, virology: true, virologyPanels: { hiv: true, hcv: true, hbsag: true } },
+          caseStatus: 'normal',
+          paymentStatus: 'paid',
+          amount: 25000,
+          sampleBarcode: 'SMP-8843',
+          malariaStatus: 'none',
+          malariaResult: '',
+          virologyStatus: 'pending',
+          virologyResults: {},
+          logs: {
+            issuedTime: '2026/12/10 10:00 ص',
+            platformBy: 'سارة علي (موظفة منصة)',
+            accountsBy: 'مصطفى حسن (محاسب أول)',
+            bloodBy: 'زينب محمد (فنية سحب دم)'
+          }
+        },
+        {
+          id: 'p-4',
+          ticket: 'A-104',
+          name: '',
+          nationality: '',
+          gender: 'ذكر',
+          passport: '',
+          info: '',
+          bookingDate: '2026/12/10 10:35 ص',
+          platformEntryDate: '',
+          drawDate: '',
+          stage: 'waiting',
+          deferred: false,
+          deferredFromDept: '',
+          deferredReason: '',
+          redrawRequired: false,
+          redrawFromDept: '',
+          redrawReason: '',
+          receiptNo: '',
+          tests: { malaria: false, virology: false, virologyPanels: { hiv: false, hcv: false, hbsag: false } },
+          caseStatus: 'normal',
+          paymentStatus: 'unpaid',
+          amount: 0,
+          sampleBarcode: '',
+          malariaStatus: 'none',
+          malariaResult: '',
+          virologyStatus: 'none',
+          virologyResults: {},
+          logs: { issuedTime: '2026/12/10 10:35 ص' }
+        }
+      ],
+      auditLogs: [
+        {
+          id: 'aud-1',
+          time: '2026/12/10 10:15 ص',
+          actor: 'د. طارق عبد الأمير (المدير العام)',
+          role: 'النظام',
+          action: 'تهيئة نظام ادارة مركز فحص الوافدين',
+          target: 'كافة الأقسام',
+          details: 'تم تفعيل شاشة الاستدعاء، وصل الدفع والإرجاع، التأجيل وإعادة السحب، تدقيق المعالجة، وقسم مسؤول المختبر.',
+          type: 'info'
+        }
+      ]
+    });
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.patients) && Array.isArray(parsed.staff)) return parsed;
+        }
+      } catch (e) {}
+      return getInitialState();
+    }
+
+    let state = loadState();
+
+    function saveAndSyncLAN() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      const indicator = document.getElementById('lanSyncIndicator');
+      if (indicator) {
+        indicator.classList.remove('hidden');
+        setTimeout(() => indicator.classList.add('hidden'), 600);
+      }
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        state = loadState();
+        populateUserSelector();
+        enforceCurrentAccess();
+        renderAll();
+      }
+    });
+
+    function getActiveUser() {
+      return state.staff.find(s => s.id === activeUserId) || state.staff[0];
+    }
+
+    function getActiveStaffLabel() {
+      const u = getActiveUser();
+      return u ? `${u.name} (${u.role})` : 'غير معروف';
+    }
+
+    function logAudit(actor, role, action, target, details, type = 'info') {
+      state.auditLogs.unshift({
+        id: 'aud-' + Date.now() + Math.random().toString(36).slice(2, 6),
+        time: getNowDateTimeString(),
+        actor,
+        role,
+        action,
+        target,
+        details,
+        type
+      });
+    }
+
+    function showToast(message, variant = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-900 border-emerald-600 text-white',
+        warning: 'bg-amber-900 border-amber-500 text-amber-50',
+        error: 'bg-rose-900 border-rose-500 text-white',
+        info: 'bg-slate-900 border-slate-600 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-rose-400',
+        info: 'fa-circle-info text-medical-400'
+      };
+      toast.className = `pointer-events-auto border-r-4 rounded-xl p-3.5 shadow-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 ${colors[variant] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[variant] || icons.info} text-base"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // AUTH & NAVIGATION
+    // =========================================================================
+    function populateUserSelector() {
+      const user = getActiveUser();
+      const displayEl = document.getElementById('activeUserDisplay');
+      if (displayEl && user) displayEl.textContent = `${user.name} (${user.role})`;
+
+      const loginSelect = document.getElementById('loginUserSelect');
+      if (loginSelect) {
+        loginSelect.innerHTML = state.staff.map(u => {
+          const statusTag = !u.active ? ' [معطّل]' : (u.isAdmin ? ' [المدير العام]' : '');
+          return `<option value="${u.id}" ${u.id === activeUserId ? 'selected' : ''}>${u.name} — ${u.role}${statusTag}</option>`;
+        }).join('');
+      }
+    }
+
+    function openLoginModal() {
+      populateUserSelector();
+      document.getElementById('loginPasswordInput').value = '';
+      document.getElementById('loginPasswordError').classList.add('hidden');
+      document.getElementById('staffLoginModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('loginPasswordInput').focus(), 50);
+    }
+
+    function closeLoginModal() {
+      document.getElementById('staffLoginModal').classList.add('hidden');
+    }
+
+    function submitStaffLogin(e) {
+      e.preventDefault();
+      const targetUser = state.staff.find(u => u.id === document.getElementById('loginUserSelect').value);
+      const pass = document.getElementById('loginPasswordInput').value;
+      if (!targetUser) return;
+      if (pass !== (targetUser.password || '1234')) {
+        document.getElementById('loginPasswordError').classList.remove('hidden');
+        return;
+      }
+      activeUserId = targetUser.id;
+      if (!targetUser.isAdmin) currentTab = getUserAssignedDept(targetUser);
+      closeLoginModal();
+      populateUserSelector();
+      updateTabButtonsUI();
+      enforceCurrentAccess();
+      renderAll();
+      showToast(`تم تسجيل الدخول باسم: ${targetUser.name}`, 'success');
+    }
+
+    function getUserAssignedDept(user) {
+      if (!user) return 'waiting';
+      if (user.isAdmin) return currentTab;
+      if (user.assignedDept) return user.assignedDept;
+      const deptOrder = ['platform', 'accounts', 'blood', 'processing', 'malaria', 'virology', 'lab_supervisor', 'waiting'];
+      return deptOrder.find(d => user.permissions && user.permissions[d]) || 'waiting';
+    }
+
+    function updateTabButtonsUI() {
+      const user = getActiveUser();
+      const isAdmin = user && user.isAdmin;
+      const lockedBanner = document.getElementById('staffLockedDeptBanner');
+      const assignedDept = getUserAssignedDept(user);
+
+      if (lockedBanner) lockedBanner.classList.toggle('hidden', Boolean(isAdmin));
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const tabKey = btn.getAttribute('data-tab');
+        const isTarget = tabKey === currentTab;
+        const isAdminTab = tabKey === 'admin';
+
+        if (!isAdmin) {
+          if (tabKey === assignedDept && user && user.active) {
+            btn.className = 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2 bg-medical-600 text-white shadow-sm cursor-default';
+          } else {
+            btn.className = 'tab-btn hidden';
+          }
+          return;
+        }
+
+        if (isTarget) {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2 bg-medical-600 text-white shadow-sm';
+        } else {
+          btn.className = `tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-2 bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white ${isAdminTab ? 'mr-auto border border-amber-500/40' : ''}`;
+        }
+      });
+    }
+
+    function switchTab(tabName) {
+      const user = getActiveUser();
+      if (user && !user.isAdmin) {
+        const assignedDept = getUserAssignedDept(user);
+        if (tabName !== assignedDept) {
+          currentTab = assignedDept;
+          updateTabButtonsUI();
+          enforceCurrentAccess();
+          renderAll();
+          return;
+        }
+      }
+      currentTab = tabName;
+      updateTabButtonsUI();
+      enforceCurrentAccess();
+      renderAll();
+    }
+
+    function enforceCurrentAccess() {
+      const user = getActiveUser();
+      const badge = document.getElementById('privacyBadge');
+      const badgeText = document.getElementById('privacyBadgeText');
+      const deniedBanner = document.getElementById('accessDeniedBanner');
+
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+
+      if (!user || !user.active) {
+        deniedBanner.classList.remove('hidden');
+        badge.className = 'text-xs px-2.5 py-1 rounded-lg font-bold flex items-center gap-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        badgeText.textContent = 'حساب موقوف';
+        return;
+      }
+
+      if (!user.isAdmin) currentTab = getUserAssignedDept(user);
+
+      const canAccess = user.isAdmin || Boolean(user.permissions[currentTab]);
+      if (!canAccess) {
+        deniedBanner.classList.remove('hidden');
+        return;
+      }
+
+      deniedBanner.classList.add('hidden');
+      document.getElementById(`view-${currentTab}`).classList.remove('hidden');
+
+      if (user.isAdmin) {
+        badge.className = 'text-xs px-2.5 py-1 rounded-lg font-bold flex items-center gap-1.5 bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        badgeText.textContent = 'صلاحية المدير العام';
+      } else {
+        badge.className = 'text-xs px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        badgeText.textContent = 'حساب مقفل على القسم';
+      }
+
+      const platformLabel = document.getElementById('platformCurrentStaffLabel');
+      if (platformLabel) platformLabel.textContent = getActiveStaffLabel();
+
+      const statusSelect = document.getElementById('pCaseStatus');
+      const noPermNote = document.getElementById('noExemptPermissionNote');
+      if (statusSelect) {
+        const canExempt = user.isAdmin || Boolean(user.permissions.canExempt);
+        statusSelect.querySelector('option[value="exempt"]').disabled = !canExempt;
+        statusSelect.querySelector('option[value="urgent"]').disabled = !canExempt;
+        if (noPermNote) noPermNote.classList.toggle('hidden', canExempt);
+      }
+    }
+
+    // =========================================================================
+    // 1. WAITING ROOM + COUPON PRINTING
+    // =========================================================================
+    function issueNewTicket() {
+      const ticketCode = `A-${state.ticketCounter++}`;
+      const bookingDate = getNowDateTimeString();
+
+      state.patients.push({
+        id: 'p-' + Date.now(),
+        ticket: ticketCode,
+        name: '',
+        nationality: '',
+        gender: 'ذكر',
+        passport: '',
+        info: '',
+        bookingDate,
+        platformEntryDate: '',
+        drawDate: '',
+        stage: 'waiting',
+        deferred: false,
+        deferredFromDept: '',
+        deferredReason: '',
+        redrawRequired: false,
+        redrawFromDept: '',
+        redrawReason: '',
+        receiptNo: '',
+        tests: { malaria: false, virology: false, virologyPanels: { hiv: false, hcv: false, hbsag: false } },
+        caseStatus: 'normal',
+        paymentStatus: 'unpaid',
+        amount: 0,
+        sampleBarcode: '',
+        malariaStatus: 'none',
+        malariaResult: '',
+        virologyStatus: 'none',
+        virologyResults: {},
+        logs: { issuedTime: bookingDate }
+      });
+
+      logAudit(getActiveStaffLabel(), 'صالة الانتظار', 'حجز رقم انتظار', `البطاقة ${ticketCode}`, `تاريخ الحجز: ${bookingDate}`, 'info');
+      saveAndSyncLAN();
+      openCouponModal(ticketCode, bookingDate);
+      renderAll();
+    }
+
+    function openCouponModal(ticketCode, bookingDate) {
+      document.getElementById('couponTicketCode').textContent = ticketCode;
+      document.getElementById('couponBookingDate').textContent = bookingDate;
+      document.getElementById('couponBarcodeText').textContent = `*${ticketCode}*`;
+      renderBarcodeBars('couponBarcodeBars', ticketCode);
+      document.getElementById('couponPrintModal').classList.remove('hidden');
+    }
+
+    function closeCouponModal() {
+      document.getElementById('couponPrintModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 2. PLATFORM ACTIONS (CALL NUMBER -> WAITING SCREEN, REJECT, REDRAW BADGE)
+    // =========================================================================
+    function selectTicketForPlatform(patientId) {
+      selectedTicketId = patientId;
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient) return;
+
+      // Update called ticket displayed prominently on Waiting Screen
+      state.calledTicketNumber = patient.ticket;
+      state.calledTicketDetails = patient.redrawRequired
+        ? `مراجع إعادة سحب — يرجى التوجه إلى قسم المنصة`
+        : (patient.returnReason ? `مُرجع من الحسابات — يرجى التوجه إلى قسم المنصة` : `تم الاستدعاء بواسطة ${getActiveStaffLabel()} — يرجى التوجه إلى قسم المنصة`);
+      saveAndSyncLAN();
+
+      document.getElementById('platformEmptyState').classList.add('hidden');
+      document.getElementById('platformForm').classList.remove('hidden');
+      document.getElementById('formTicketNumber').textContent = patient.ticket;
+      document.getElementById('pBookingDate').value = patient.bookingDate || patient.logs.issuedTime || getNowDateTimeString();
+      document.getElementById('pPlatformEntryDate').value = getNowDateTimeString();
+      document.getElementById('pName').value = patient.name || '';
+      document.getElementById('pNationality').value = patient.nationality || 'عراقي';
+      document.getElementById('pGender').value = patient.gender || 'ذكر';
+      document.getElementById('pPassport').value = patient.passport || '';
+      document.getElementById('pInfo').value = patient.info || '';
+      document.getElementById('pPricingNote').value = patient.pricingNote || '';
+      document.getElementById('pCaseStatus').value = patient.caseStatus || 'normal';
+      document.getElementById('pAmount').value = patient.amount || 15000;
+
+      // Redraw badge & button
+      const redrawBadge = document.getElementById('formRedrawBadge');
+      const clearRedrawBtn = document.getElementById('clearRedrawBtn');
+      redrawBadge.classList.toggle('hidden', !patient.redrawRequired);
+      clearRedrawBtn.classList.toggle('hidden', !patient.redrawRequired);
+
+      // Return reason alert
+      const returnAlert = document.getElementById('platformReturnAlert');
+      if (patient.returnReason || patient.redrawReason) {
+        const msg = patient.redrawReason
+          ? `سبب إعادة السحب (${patient.redrawFromDept || 'المختبر'}): <strong>${patient.redrawReason}</strong>`
+          : `سبب الإرجاع من الحسابات: <strong>${patient.returnReason}</strong>`;
+        returnAlert.innerHTML = `<i class="fa-solid fa-circle-info ml-1 text-amber-700"></i>${msg}`;
+        returnAlert.classList.remove('hidden');
+      } else {
+        returnAlert.classList.add('hidden');
+      }
+
+      if (patient.tests && patient.tests.malaria && patient.tests.virology) {
+        document.querySelector('input[name="testType"][value="both"]').checked = true;
+      } else if (patient.tests && patient.tests.virology) {
+        document.querySelector('input[name="testType"][value="virology"]').checked = true;
+      } else {
+        document.querySelector('input[name="testType"][value="malaria"]').checked = true;
+      }
+
+      const vPanels = (patient.tests && patient.tests.virologyPanels) || { hiv: true, hcv: true, hbsag: true };
+      document.getElementById('vTest-hiv').checked = Boolean(vPanels.hiv);
+      document.getElementById('vTest-hcv').checked = Boolean(vPanels.hcv);
+      document.getElementById('vTest-hbsag').checked = Boolean(vPanels.hbsag);
+
+      enforceCurrentAccess();
+      handleTestTypeChange();
+      handleCaseStatusChange();
+      renderWaitingRoom();
+    }
+
+    function clearRedrawBadgeOnSelected() {
+      if (!selectedTicketId) return;
+      const patient = state.patients.find(p => p.id === selectedTicketId);
+      if (!patient) return;
+      patient.redrawRequired = false;
+      patient.redrawReason = '';
+      document.getElementById('formRedrawBadge').classList.add('hidden');
+      document.getElementById('clearRedrawBtn').classList.add('hidden');
+      logAudit(getActiveStaffLabel(), 'قسم المنصة', 'رفع شارة إعادة السحب', `${patient.ticket} - ${patient.name}`, 'تم رفع شارة إعادة السحب وسيُعامل المراجع كحالة اعتيادية.', 'info');
+      saveAndSyncLAN();
+      showToast(`تم رفع شارة إعادة السحب عن ${patient.name || patient.ticket}`, 'success');
+      renderAll();
+    }
+
+    function cancelPlatformSelection() {
+      selectedTicketId = null;
+      document.getElementById('platformForm').classList.add('hidden');
+      document.getElementById('platformEmptyState').classList.remove('hidden');
+    }
+
+    function openRejectBookingModal() {
+      if (!selectedTicketId) return;
+      const patient = state.patients.find(p => p.id === selectedTicketId);
+      if (!patient) return;
+      document.getElementById('rejectTicketLabel').textContent = patient.ticket;
+      document.getElementById('rejectReasonInput').value = '';
+      document.getElementById('rejectBookingModal').classList.remove('hidden');
+    }
+
+    function closeRejectBookingModal() {
+      document.getElementById('rejectBookingModal').classList.add('hidden');
+    }
+
+    function confirmRejectBooking(e) {
+      e.preventDefault();
+      if (!selectedTicketId) return;
+      const patient = state.patients.find(p => p.id === selectedTicketId);
+      if (!patient) return;
+      const reason = document.getElementById('rejectReasonInput').value.trim();
+      patient.stage = 'rejected';
+      patient.redrawRequired = false;
+      patient.rejectReason = reason;
+      patient.logs.platformBy = getActiveStaffLabel();
+      patient.logs.platformTime = getNowDateTimeString();
+      logAudit(getActiveStaffLabel(), 'قسم المنصة', 'رفض حجز', `البطاقة ${patient.ticket}`, `السبب: ${reason}`, 'warning');
+      closeRejectBookingModal();
+      cancelPlatformSelection();
+      saveAndSyncLAN();
+      showToast(`تم رفض الحجز ${patient.ticket}`, 'warning');
+      renderAll();
+    }
+
+    function applyVirologyPreset(preset) {
+      document.getElementById('vTest-hiv').checked = (preset === 'hivOnly' || preset === 'all');
+      document.getElementById('vTest-hcv').checked = (preset === 'hepatitisOnly' || preset === 'all');
+      document.getElementById('vTest-hbsag').checked = (preset === 'hepatitisOnly' || preset === 'all');
+      updateSuggestedPriceFromPanels();
+    }
+
+    function updateSuggestedPriceFromPanels() {
+      const testType = document.querySelector('input[name="testType"]:checked').value;
+      const caseStatus = document.getElementById('pCaseStatus').value;
+      const amountInput = document.getElementById('pAmount');
+      if (caseStatus === 'exempt') { amountInput.value = 0; return; }
+      const count = (document.getElementById('vTest-hiv').checked ? 1 : 0)
+        + (document.getElementById('vTest-hcv').checked ? 1 : 0)
+        + (document.getElementById('vTest-hbsag').checked ? 1 : 0);
+      let suggested = 0;
+      if (testType === 'malaria' || testType === 'both') suggested += 15000;
+      if (testType === 'virology' || testType === 'both') suggested += (count === 3 ? 25000 : count * 10000);
+      amountInput.value = suggested;
+    }
+
+    function handleTestTypeChange() {
+      const testType = document.querySelector('input[name="testType"]:checked').value;
+      document.getElementById('virologySubPanel').classList.toggle('hidden', !(testType === 'virology' || testType === 'both'));
+      updateSuggestedPriceFromPanels();
+    }
+
+    function handleCaseStatusChange() {
+      const caseStatus = document.getElementById('pCaseStatus').value;
+      const amountInput = document.getElementById('pAmount');
+      const exemptNote = document.getElementById('exemptAuthorityNote');
+      if (caseStatus === 'exempt') {
+        amountInput.value = 0;
+        amountInput.readOnly = true;
+        exemptNote.classList.remove('hidden');
+      } else {
+        amountInput.readOnly = false;
+        if (Number(amountInput.value) === 0) handleTestTypeChange();
+        exemptNote.classList.toggle('hidden', caseStatus !== 'urgent');
+      }
+    }
+
+    function submitPlatformForm(e) {
+      e.preventDefault();
+      if (!selectedTicketId) return;
+      const patient = state.patients.find(p => p.id === selectedTicketId);
+      if (!patient) return;
+
+      const hasVirology = document.querySelector('input[name="testType"]:checked').value !== 'malaria';
+      const testType = document.querySelector('input[name="testType"]:checked').value;
+      const vPanels = {
+        hiv: hasVirology && document.getElementById('vTest-hiv').checked,
+        hcv: hasVirology && document.getElementById('vTest-hcv').checked,
+        hbsag: hasVirology && document.getElementById('vTest-hbsag').checked
+      };
+      if (hasVirology && !vPanels.hiv && !vPanels.hcv && !vPanels.hbsag) {
+        showToast('اختر فحص فيروسات واحداً على الأقل', 'error');
+        return;
+      }
+
+      patient.name = document.getElementById('pName').value.trim();
+      patient.nationality = document.getElementById('pNationality').value.trim();
+      patient.gender = document.getElementById('pGender').value;
+      patient.passport = document.getElementById('pPassport').value.trim().toUpperCase();
+      patient.info = document.getElementById('pInfo').value.trim() || 'غير محدد';
+      patient.platformEntryDate = document.getElementById('pPlatformEntryDate').value.trim() || getNowDateTimeString();
+      patient.pricingNote = document.getElementById('pPricingNote').value.trim();
+      patient.caseStatus = document.getElementById('pCaseStatus').value;
+      patient.amount = patient.caseStatus === 'exempt' ? 0 : Math.max(0, Number(document.getElementById('pAmount').value));
+      patient.tests = {
+        malaria: testType === 'malaria' || testType === 'both',
+        virology: hasVirology,
+        virologyPanels: vPanels
+      };
+      patient.malariaStatus = patient.tests.malaria ? 'pending' : 'none';
+      patient.virologyStatus = patient.tests.virology ? 'pending' : 'none';
+      patient.virologyResults = {};
+      patient.returnReason = '';
+
+      if (patient.caseStatus === 'exempt') {
+        patient.paymentStatus = 'exempt';
+        patient.stage = 'blood';
+        logAudit(getActiveStaffLabel(), 'قسم المنصة', 'اعتماد إعفاء وترحيل لسحب الدم', `${patient.ticket} - ${patient.name}`, `جواز: ${patient.passport}`, 'warning');
+      } else {
+        patient.paymentStatus = 'unpaid';
+        patient.stage = 'accounts';
+        logAudit(getActiveStaffLabel(), 'قسم المنصة', 'ترحيل إلى الحسابات', `${patient.ticket} - ${patient.name}`, `المبلغ: ${patient.amount.toLocaleString()} د.ع`, 'info');
+      }
+
+      cancelPlatformSelection();
+      saveAndSyncLAN();
+      showToast(`تم ترحيل ${patient.name} بنجاح`, 'success');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 3. ACCOUNTS ACTIONS (RECEIPT NO + RETURN TO PLATFORM WITH REASON)
+    // =========================================================================
+    function confirmPayment(patientId) {
+      const receiptInput = document.getElementById(`receipt-no-${patientId}`);
+      const receiptNo = receiptInput ? receiptInput.value.trim() : '';
+      if (!receiptNo) {
+        showToast('يرجى إدخال رقم وصل الدفع قبل تأكيد الدفع', 'error');
+        if (receiptInput) receiptInput.focus();
+        return;
+      }
+
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient) return;
+
+      patient.receiptNo = receiptNo;
+      patient.paymentStatus = 'paid';
+      patient.stage = 'blood';
+      patient.logs.accountsBy = getActiveStaffLabel();
+      patient.logs.accountsTime = getNowDateTimeString();
+
+      logAudit(getActiveStaffLabel(), 'قسم الحسابات', 'تأكيد الدفع برقم وصل', `${patient.ticket} - ${patient.name}`, `رقم وصل الدفع: ${receiptNo} • المبلغ: ${patient.amount.toLocaleString()} د.ع`, 'info');
+      saveAndSyncLAN();
+      showToast(`تم تأكيد الدفع بوصل رقم (${receiptNo}) وتحويل ${patient.name} لسحب الدم`, 'success');
+      renderAll();
+    }
+
+    function openReturnToPlatformModal(patientId) {
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient) return;
+      document.getElementById('returnPatientId').value = patient.id;
+      document.getElementById('returnPatientNameLabel').textContent = `${patient.name} (${patient.ticket})`;
+      document.getElementById('returnReasonInput').value = '';
+      document.getElementById('returnToPlatformModal').classList.remove('hidden');
+    }
+
+    function closeReturnToPlatformModal() {
+      document.getElementById('returnToPlatformModal').classList.add('hidden');
+    }
+
+    function confirmReturnToPlatform(e) {
+      e.preventDefault();
+      const patientId = document.getElementById('returnPatientId').value;
+      const reason = document.getElementById('returnReasonInput').value.trim();
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient) return;
+
+      patient.stage = 'waiting';
+      patient.returnReason = reason;
+      state.calledTicketNumber = patient.ticket;
+      state.calledTicketDetails = `مُرجع من الحسابات (${reason}) — يرجى التوجه إلى المنصة`;
+
+      logAudit(getActiveStaffLabel(), 'قسم الحسابات', 'إرجاع مراجع إلى المنصة مع السبب', `${patient.ticket} - ${patient.name}`, `السبب: ${reason}`, 'warning');
+      closeReturnToPlatformModal();
+      saveAndSyncLAN();
+      showToast(`تم إرجاع ${patient.name} إلى المنصة وذكر السبب`, 'warning');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 4. BLOOD DRAW ACTIONS
+    // =========================================================================
+    function applyBarcodeLabelSize() {
+      const sel = document.getElementById('barcodeLabelSize');
+      const area = document.getElementById('printableSampleLabelArea');
+      if (!sel || !area) return;
+      const [w, h] = (sel.value || '50mm|30mm').split('|');
+      document.documentElement.style.setProperty('--barcode-label-w', w || '50mm');
+      document.documentElement.style.setProperty('--barcode-label-h', h && h !== 'auto' ? h : 'auto');
+    }
+
+    function openSampleLabelModal(patientId) {
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient) return;
+      const serial = patient.sampleBarcode || `SMP-${state.serialCounter++}`;
+      patient.sampleBarcode = serial;
+      const drawDate = patient.drawDate || getNowDateTimeString();
+
+      document.getElementById('labelSampleSerial').textContent = serial;
+      document.getElementById('labelTicketCode').textContent = patient.ticket || '-';
+      document.getElementById('labelPatientName').textContent = patient.name || '-';
+      document.getElementById('labelPassport').textContent = patient.passport || '-';
+      document.getElementById('labelTests').textContent = getTestsLabel(patient.tests);
+      document.getElementById('labelDrawDate').textContent = drawDate;
+      document.getElementById('labelBarcodeText').textContent = `*${serial}*`;
+      renderBarcodeBars('labelBarcodeBars', serial);
+      applyBarcodeLabelSize();
+      document.body.classList.add('printing-sample');
+      document.getElementById('sampleLabelPrintModal').classList.remove('hidden');
+    }
+
+    function closeSampleLabelModal() {
+      document.getElementById('sampleLabelPrintModal').classList.add('hidden');
+      document.body.classList.remove('printing-sample');
+    }
+
+    function printSampleLabelNow() {
+      applyBarcodeLabelSize();
+      document.body.classList.add('printing-sample');
+      window.print();
+    }
+
+    function confirmBloodDraw(patientId) {
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient) return;
+      const drawDate = getNowDateTimeString();
+      const autoSerial = `SMP-${state.serialCounter++}`;
+      patient.sampleBarcode = autoSerial;
+      patient.drawDate = drawDate;
+      patient.stage = 'processing';
+      patient.logs.bloodBy = getActiveStaffLabel();
+      patient.logs.bloodTime = drawDate;
+
+      logAudit(getActiveStaffLabel(), 'قسم سحب الدم', 'سحب الدم وتوليد التسلسل والباركود', `${patient.ticket} - ${patient.name}`, `التسلسل: ${autoSerial} • تاريخ السحب: ${drawDate}`, 'info');
+      saveAndSyncLAN();
+      showToast(`تم سحب الدم وتوليد التسلسل (${autoSerial}) وتحويله للمعالجة والتدقيق`, 'success');
+      renderAll();
+      openSampleLabelModal(patient.id);
+    }
+
+    // =========================================================================
+    // 5. PROCESSING & AUDIT (SELECT PATIENT -> FULL INFO + EDIT BEFORE LABS)
+    // =========================================================================
+    function selectSampleForProcessing(patientId) {
+      selectedProcessingId = patientId;
+      const p = state.patients.find(item => item.id === patientId);
+      if (!p) return;
+
+      document.getElementById('processingEmptyState').classList.add('hidden');
+      document.getElementById('processingAuditForm').classList.remove('hidden');
+
+      document.getElementById('procPatientId').value = p.id;
+      document.getElementById('procTicketTitle').textContent = p.ticket;
+      document.getElementById('procSerialBadge').textContent = p.sampleBarcode || '-';
+      document.getElementById('procMetaBooking').textContent = p.bookingDate || '-';
+      document.getElementById('procMetaDraw').textContent = p.drawDate || '-';
+      document.getElementById('procMetaReceipt').textContent = p.receiptNo ? `وصل: ${p.receiptNo}` : (p.paymentStatus === 'exempt' ? 'معفي' : 'مدفوع');
+
+      document.getElementById('procEditName').value = p.name || '';
+      document.getElementById('procEditNationality').value = p.nationality || '';
+      document.getElementById('procEditGender').value = p.gender || 'ذكر';
+      document.getElementById('procEditPassport').value = p.passport || '';
+      document.getElementById('procEditSerial').value = p.sampleBarcode || '';
+      document.getElementById('procEditInfo').value = p.info || '';
+      document.getElementById('procAuditNoteInput').value = p.processingNote || '';
+
+      const panels = (p.tests && p.tests.virologyPanels) || { hiv: true, hcv: true, hbsag: true };
+      document.getElementById('procTestMalaria').checked = Boolean(p.tests && p.tests.malaria);
+      document.getElementById('procTestVirology').checked = Boolean(p.tests && p.tests.virology);
+      document.getElementById('procVirHiv').checked = Boolean(panels.hiv);
+      document.getElementById('procVirHcv').checked = Boolean(panels.hcv);
+      document.getElementById('procVirHbsag').checked = Boolean(panels.hbsag);
+      toggleProcVirologyPanels();
+    }
+
+    function toggleProcVirologyPanels() {
+      const checked = document.getElementById('procTestVirology').checked;
+      document.getElementById('procVirologyPanelsBox').classList.toggle('hidden', !checked);
+    }
+
+    function cancelProcessingSelection() {
+      selectedProcessingId = null;
+      document.getElementById('processingAuditForm').classList.add('hidden');
+      document.getElementById('processingEmptyState').classList.remove('hidden');
+    }
+
+    function submitProcessingAuditForm(e) {
+      e.preventDefault();
+      const patientId = document.getElementById('procPatientId').value;
+      const p = state.patients.find(item => item.id === patientId);
+      if (!p) return;
+
+      const hasMalaria = document.getElementById('procTestMalaria').checked;
+      const hasVirology = document.getElementById('procTestVirology').checked;
+      const vPanels = {
+        hiv: hasVirology && document.getElementById('procVirHiv').checked,
+        hcv: hasVirology && document.getElementById('procVirHcv').checked,
+        hbsag: hasVirology && document.getElementById('procVirHbsag').checked
+      };
+
+      if (!hasMalaria && !hasVirology) {
+        showToast('يجب اختيار فحص واحد على الأقل قبل الإرسال للمختبرات', 'error');
+        return;
+      }
+      if (hasVirology && !vPanels.hiv && !vPanels.hcv && !vPanels.hbsag) {
+        showToast('يرجى تحديد فحص فيروسات واحد على الأقل', 'error');
+        return;
+      }
+
+      p.name = document.getElementById('procEditName').value.trim();
+      p.nationality = document.getElementById('procEditNationality').value.trim();
+      p.gender = document.getElementById('procEditGender').value;
+      p.passport = document.getElementById('procEditPassport').value.trim().toUpperCase();
+      p.sampleBarcode = document.getElementById('procEditSerial').value.trim().toUpperCase();
+      p.info = document.getElementById('procEditInfo').value.trim();
+      p.processingNote = document.getElementById('procAuditNoteInput').value.trim();
+      p.tests = { malaria: hasMalaria, virology: hasVirology, virologyPanels: vPanels };
+      p.malariaStatus = hasMalaria ? 'pending' : 'none';
+      p.virologyStatus = hasVirology ? 'pending' : 'none';
+      p.stage = 'labs';
+      p.logs.processingBy = getActiveStaffLabel();
+      p.logs.processingTime = getNowDateTimeString();
+
+      logAudit(getActiveStaffLabel(), 'قسم المعالجة والتدقيق', 'تدقيق وتعديل المعلومات وإرسال للمختبرات', `${p.ticket} - ${p.name} (${p.sampleBarcode})`, `الفحوصات: ${getTestsLabel(p.tests)}`, 'info');
+      cancelProcessingSelection();
+      saveAndSyncLAN();
+      showToast(`تم حفظ التعديلات وإرسال ${p.name} إلى قسم المختبرات`, 'success');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6 & 7. MALARIA & VIROLOGY LABS (RESULTS, DEFER, REDRAW)
+    // =========================================================================
+    function submitLabResult(patientId, labType) {
+      const p = state.patients.find(item => item.id === patientId);
+      if (!p) return;
+
+      if (labType === 'malaria') {
+        const val = document.getElementById(`res-malaria-${patientId}`)?.value;
+        if (!val) { showToast('اختر نتيجة الملاريا أولاً', 'error'); return; }
+        p.malariaStatus = 'completed';
+        p.malariaResult = val;
+        p.logs.malariaBy = getActiveStaffLabel();
+        logAudit(getActiveStaffLabel(), 'مختبر الملاريا', 'اعتماد نتيجة الملاريا', `${p.ticket} - ${p.name}`, `النتيجة: ${val}`, 'info');
+      } else {
+        const panels = p.tests.virologyPanels || { hiv: true, hcv: true, hbsag: true };
+        const res = {};
+        if (panels.hiv) {
+          const v = document.getElementById(`res-vir-hiv-${patientId}`)?.value;
+          if (!v) { showToast('اختر نتيجة HIV', 'error'); return; }
+          res.hiv = v;
+        }
+        if (panels.hcv) {
+          const v = document.getElementById(`res-vir-hcv-${patientId}`)?.value;
+          if (!v) { showToast('اختر نتيجة HCV', 'error'); return; }
+          res.hcv = v;
+        }
+        if (panels.hbsag) {
+          const v = document.getElementById(`res-vir-hbsag-${patientId}`)?.value;
+          if (!v) { showToast('اختر نتيجة HBsAg', 'error'); return; }
+          res.hbsag = v;
+        }
+        p.virologyStatus = 'completed';
+        p.virologyResults = res;
+        p.logs.virologyBy = getActiveStaffLabel();
+        logAudit(getActiveStaffLabel(), 'مختبر الفيروسات', 'اعتماد نتائج الفيروسات', `${p.ticket} - ${p.name}`, JSON.stringify(res), 'info');
+      }
+
+      const malDone = !p.tests.malaria || p.malariaStatus === 'completed';
+      const virDone = !p.tests.virology || p.virologyStatus === 'completed';
+      if (malDone && virDone) p.stage = 'completed';
+
+      saveAndSyncLAN();
+      showToast('تم اعتماد النتيجة وإرسالها إلى قسم مسؤول المختبر', 'success');
+      renderAll();
+    }
+
+    function deferPatientInLab(patientId, deptKey) {
+      const p = state.patients.find(item => item.id === patientId);
+      if (!p) return;
+      const reasonInput = document.getElementById(`action-reason-${deptKey}-${patientId}`);
+      const reason = (reasonInput && reasonInput.value.trim()) || 'تأجيل مؤقت من المختبر';
+
+      p.deferred = true;
+      p.deferredFromDept = deptKey;
+      p.deferredReason = reason;
+
+      logAudit(getActiveStaffLabel(), deptKey === 'malaria' ? 'مختبر الملاريا' : 'مختبر الفيروسات', 'تحويل مراجع إلى خانة المراجع المؤجل', `${p.ticket} - ${p.name}`, `السبب: ${reason}`, 'warning');
+      saveAndSyncLAN();
+      showToast(`تم تحويل ${p.name} إلى خانة المراجع المؤجل`, 'warning');
+      renderAll();
+    }
+
+    function liftDeferralAndReturn(patientId) {
+      const p = state.patients.find(item => item.id === patientId);
+      if (!p) return;
+      const targetDept = p.deferredFromDept || (p.tests.malaria ? 'malaria' : 'virology');
+      p.deferred = false;
+      p.deferredReason = '';
+      p.stage = 'labs';
+
+      logAudit(getActiveStaffLabel(), targetDept === 'malaria' ? 'مختبر الملاريا' : 'مختبر الفيروسات', 'رفع التأجيل وإعادة المراجع إلى قسمه', `${p.ticket} - ${p.name}`, 'تمت الإعادة إلى نفس القسم', 'info');
+      saveAndSyncLAN();
+      showToast(`تم رفع التأجيل وإعادة ${p.name} إلى قسمه`, 'success');
+      renderAll();
+    }
+
+    function redrawPatientToPlatform(patientId, deptKey) {
+      const p = state.patients.find(item => item.id === patientId);
+      if (!p) return;
+      const reasonInput = document.getElementById(`action-reason-${deptKey}-${patientId}`);
+      const reason = (reasonInput && reasonInput.value.trim()) || 'إعادة سحب العينة';
+
+      p.deferred = false;
+      p.redrawRequired = true;
+      p.redrawFromDept = deptKey === 'malaria' ? 'مختبر الملاريا' : 'مختبر الفيروسات';
+      p.redrawReason = reason;
+      p.stage = 'waiting';
+      state.calledTicketNumber = p.ticket;
+      state.calledTicketDetails = `إعادة سحب من المختبر (${reason}) — يرجى التوجه إلى المنصة`;
+
+      logAudit(getActiveStaffLabel(), p.redrawFromDept, 'إعادة سحب وتحويل إلى المنصة', `${p.ticket} - ${p.name}`, `السبب: ${reason}`, 'warning');
+      saveAndSyncLAN();
+      showToast(`تم تحويل ${p.name} إلى المنصة لإعادة السحب`, 'warning');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 8. LAB SUPERVISOR (TABLE + RED POSITIVE / BLUE NEGATIVE + EXCEL)
+    // =========================================================================
+    function classifyResultTone(val) {
+      if (!val || val === 'pending' || val === 'none') return 'neutral';
+      const lower = String(val).toLowerCase();
+      if (lower.includes('موجب') || lower.includes('positive') || lower.includes('reactive') || lower.includes('إيجاب')) {
+        if (!lower.includes('non-reactive') && !lower.includes('سالب')) return 'positive';
+      }
+      if (lower.includes('سالب') || lower.includes('negative') || lower.includes('non-reactive')) {
+        return 'negative';
+      }
+      return 'neutral';
+    }
+
+    function formatColoredResultCell(val) {
+      if (!val) {
+        return `<span class="text-xs text-slate-400 font-semibold">قيد الفحص / غير مطلوب</span>`;
+      }
+      const tone = classifyResultTone(val);
+      if (tone === 'positive') {
+        return `<span class="inline-block text-xs font-extrabold px-2.5 py-1 rounded-lg bg-red-600 text-white shadow-sm">${val}</span>`;
+      }
+      if (tone === 'negative') {
+        return `<span class="inline-block text-xs font-extrabold px-2.5 py-1 rounded-lg bg-blue-600 text-white shadow-sm">${val}</span>`;
+      }
+      return `<span class="inline-block text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800">${val}</span>`;
+    }
+
+    function renderLabSupervisor() {
+      const tbody = document.getElementById('supervisorResultsTableBody');
+      if (!tbody) return;
+
+      const q = (document.getElementById('supervisorSearchInput')?.value || '').trim().toLowerCase();
+      const rowsData = state.patients.filter(p =>
+        p.stage !== 'waiting' &&
+        p.stage !== 'rejected' &&
+        (
+          (p.name && p.name.toLowerCase().includes(q)) ||
+          (p.sampleBarcode && p.sampleBarcode.toLowerCase().includes(q)) ||
+          (p.passport && p.passport.toLowerCase().includes(q)) ||
+          p.ticket.toLowerCase().includes(q)
+        )
+      );
+
+      if (rowsData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-xs text-slate-400 font-bold">لا توجد بيانات مطابقة للعرض في جدول مسؤول المختبر</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rowsData.map(p => {
+        const malVal = p.tests?.malaria ? (p.malariaStatus === 'completed' ? p.malariaResult : 'قيد الفحص') : '';
+        const virPanels = p.tests?.virologyPanels || { hiv: true, hcv: true, hbsag: true };
+        const virRes = p.virologyResults || {};
+
+        const hivVal = (p.tests?.virology && virPanels.hiv) ? (virRes.hiv || (p.virologyStatus === 'completed' ? 'مكتمل' : 'قيد الفحص')) : '';
+        const hcvVal = (p.tests?.virology && virPanels.hcv) ? (virRes.hcv || (p.virologyStatus === 'completed' ? 'مكتمل' : 'قيد الفحص')) : '';
+        const hbsagVal = (p.tests?.virology && virPanels.hbsag) ? (virRes.hbsag || (p.virologyStatus === 'completed' ? 'مكتمل' : 'قيد الفحص')) : '';
+
+        return `
+          <tr class="hover:bg-slate-50/90">
+            <td class="py-3 px-3 font-mono text-xs font-extrabold text-slate-900 border-l border-slate-100">${p.sampleBarcode || p.ticket}</td>
+            <td class="py-3 px-3 font-bold text-slate-900 border-l border-slate-100">${p.name || '-'}</td>
+            <td class="py-3 px-3 text-xs text-slate-700 border-l border-slate-100">${p.drawDate || p.logs?.bloodTime || '-'}</td>
+            <td class="py-3 px-3 text-xs text-slate-700 border-l border-slate-100">${p.gender || '-'}</td>
+            <td class="py-3 px-3 text-xs text-slate-700 border-l border-slate-100">${p.nationality || '-'}</td>
+            <td class="py-3 px-3 font-mono text-xs text-slate-700 border-l border-slate-100">${p.passport || '-'}</td>
+            <td class="py-3 px-3 border-l border-slate-100">${formatColoredResultCell(malVal)}</td>
+            <td class="py-3 px-3 border-l border-slate-100">${formatColoredResultCell(hivVal)}</td>
+            <td class="py-3 px-3 border-l border-slate-100">${formatColoredResultCell(hcvVal)}</td>
+            <td class="py-3 px-3">${formatColoredResultCell(hbsagVal)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportSupervisorResultsExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('مكتبة Excel غير متاحة حالياً', 'error');
+        return;
+      }
+
+      const list = state.patients.filter(p => p.stage !== 'waiting' && p.stage !== 'rejected');
+      const rows = list.map(p => {
+        const virPanels = p.tests?.virologyPanels || { hiv: true, hcv: true, hbsag: true };
+        const virRes = p.virologyResults || {};
+        return {
+          'تسلسل المريض': p.sampleBarcode || p.ticket || '-',
+          'اسم المريض': p.name || '-',
+          'تاريخ السحب': p.drawDate || p.logs?.bloodTime || '-',
+          'الجنس': p.gender || '-',
+          'الجنسية': p.nationality || '-',
+          'رقم الجواز': p.passport || '-',
+          'نتيجة الملاريا': p.tests?.malaria ? (p.malariaResult || 'قيد الفحص') : '-',
+          'HIV': (p.tests?.virology && virPanels.hiv) ? (virRes.hiv || 'قيد الفحص') : '-',
+          'HCV': (p.tests?.virology && virPanels.hcv) ? (virRes.hcv || 'قيد الفحص') : '-',
+          'HBsAg': (p.tests?.virology && virPanels.hbsag) ? (virRes.hbsag || 'قيد الفحص') : '-'
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{
+        'تسلسل المريض': '', 'اسم المريض': '', 'تاريخ السحب': '', 'الجنس': '',
+        'الجنسية': '', 'رقم الجواز': '', 'نتيجة الملاريا': '', 'HIV': '', 'HCV': '', 'HBsAg': ''
+      }]);
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, 'نتائج الفحوصات');
+      const fileName = `نتائج_مركز_فحص_الوافدين_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+
+      logAudit(getActiveStaffLabel(), 'مسؤول المختبر', 'استخراج النتائج على شكل إكسل', 'جدول الملاريا والفيروسات', `تم تصدير ${rows.length} سجل إلى ${fileName}`, 'info');
+      saveAndSyncLAN();
+      showToast(`تم استخراج ملف Excel بنجاح: ${fileName}`, 'success');
+    }
+
+    function exportLabExcel(labType) {
+      exportSupervisorResultsExcel();
+    }
+
+    // =========================================================================
+    // ADMIN & STAFF MODALS
+    // =========================================================================
+    function openStaffModal(staffId = null, defaultDept = 'platform') {
+      const currentUser = getActiveUser();
+      if (!currentUser || !currentUser.isAdmin) { showToast('صلاحية المدير العام فقط', 'error'); return; }
+      document.getElementById('staffEditId').value = '';
+      document.getElementById('staffInputName').value = '';
+      document.getElementById('staffInputRole').value = '';
+      document.getElementById('staffInputPassword').value = '';
+      document.getElementById('staffInputActive').checked = true;
+      document.getElementById('deleteStaffBtn').classList.add('hidden');
+      document.getElementById('staffActiveToggleWrap').classList.remove('hidden');
+      document.getElementById('staffDeptSelectionWrap').classList.remove('hidden');
+      document.getElementById('staffExemptPermWrap').classList.remove('hidden');
+
+      if (staffId) {
+        const s = state.staff.find(x => x.id === staffId);
+        if (!s) return;
+        document.getElementById('staffEditId').value = s.id;
+        document.getElementById('staffInputName').value = s.name;
+        document.getElementById('staffInputRole').value = s.role;
+        document.getElementById('staffInputPassword').value = s.password || '1234';
+        document.getElementById('staffInputActive').checked = s.active;
+        document.getElementById('deleteStaffBtn').classList.toggle('hidden', Boolean(s.isAdmin));
+        if (s.isAdmin) {
+          document.getElementById('staffActiveToggleWrap').classList.add('hidden');
+          document.getElementById('staffDeptSelectionWrap').classList.add('hidden');
+          document.getElementById('staffExemptPermWrap').classList.add('hidden');
+        } else {
+          const dept = getUserAssignedDept(s);
+          const radio = document.getElementById(`perm-${dept}`);
+          if (radio) radio.checked = true;
+          document.getElementById('perm-canExempt').checked = Boolean(s.permissions.canExempt);
+        }
+      } else {
+        const radio = document.getElementById(`perm-${defaultDept}`) || document.getElementById('perm-platform');
+        if (radio) radio.checked = true;
+        document.getElementById('perm-canExempt').checked = false;
+      }
+      document.getElementById('staffPermissionsModal').classList.remove('hidden');
+    }
+
+    function closeStaffModal() {
+      document.getElementById('staffPermissionsModal').classList.add('hidden');
+    }
+
+    function deleteStaffAccount() {
+      const id = document.getElementById('staffEditId').value;
+      const target = state.staff.find(x => x.id === id);
+      if (!target || target.isAdmin) return;
+      state.staff = state.staff.filter(x => x.id !== id);
+      closeStaffModal();
+      populateUserSelector();
+      saveAndSyncLAN();
+      renderAll();
+    }
+
+    function saveStaffPermissions(e) {
+      e.preventDefault();
+      const editId = document.getElementById('staffEditId').value;
+      const name = document.getElementById('staffInputName').value.trim();
+      const role = document.getElementById('staffInputRole').value.trim();
+      const password = document.getElementById('staffInputPassword').value.trim() || '1234';
+      const active = document.getElementById('staffInputActive').checked;
+      const assignedDept = document.querySelector('input[name="staffSingleDept"]:checked')?.value || 'platform';
+
+      const permissions = {
+        waiting: assignedDept === 'waiting',
+        platform: assignedDept === 'platform',
+        accounts: assignedDept === 'accounts',
+        blood: assignedDept === 'blood',
+        processing: assignedDept === 'processing',
+        malaria: assignedDept === 'malaria',
+        virology: assignedDept === 'virology',
+        lab_supervisor: assignedDept === 'lab_supervisor',
+        admin: false,
+        canExempt: document.getElementById('perm-canExempt').checked
+      };
+
+      if (editId) {
+        const s = state.staff.find(x => x.id === editId);
+        if (s) {
+          s.name = name; s.role = role; s.password = password;
+          if (!s.isAdmin) { s.active = active; s.assignedDept = assignedDept; s.permissions = permissions; }
+        }
+      } else {
+        state.staff.push({ id: 'stf-' + Date.now(), name, role, password, active, isAdmin: false, assignedDept, permissions });
+      }
+      closeStaffModal();
+      populateUserSelector();
+      enforceCurrentAccess();
+      saveAndSyncLAN();
+      renderAll();
+      showToast('تم حفظ بيانات الحساب بنجاح', 'success');
+    }
+
+    function openAdminModal(patientId) {
+      const p = state.patients.find(x => x.id === patientId);
+      if (!p) return;
+      document.getElementById('editPatientId').value = p.id;
+      document.getElementById('modalTicketSubtitle').textContent = `بطاقة رقم ${p.ticket}`;
+      document.getElementById('editPatientName').value = p.name || '';
+      document.getElementById('editPatientNationality').value = p.nationality || '';
+      document.getElementById('editPatientGender').value = p.gender || 'ذكر';
+      document.getElementById('editPatientPassport').value = p.passport || '';
+      document.getElementById('editSampleSerial').value = p.sampleBarcode || '';
+      document.getElementById('editReceiptNo').value = p.receiptNo || '';
+      document.getElementById('editReason').value = '';
+      document.getElementById('adminEditModal').classList.remove('hidden');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminEditModal').classList.add('hidden');
+    }
+
+    function saveAdminOverride(e) {
+      e.preventDefault();
+      const p = state.patients.find(x => x.id === document.getElementById('editPatientId').value);
+      if (!p) return;
+      p.name = document.getElementById('editPatientName').value.trim();
+      p.nationality = document.getElementById('editPatientNationality').value.trim();
+      p.gender = document.getElementById('editPatientGender').value;
+      p.passport = document.getElementById('editPatientPassport').value.trim().toUpperCase();
+      p.sampleBarcode = document.getElementById('editSampleSerial').value.trim().toUpperCase();
+      p.receiptNo = document.getElementById('editReceiptNo').value.trim();
+      const reason = document.getElementById('editReason').value.trim();
+      logAudit(getActiveStaffLabel(), 'المدير العام', 'تعديل إداري', `${p.ticket} - ${p.name}`, `السبب: ${reason}`, 'warning');
+      closeAdminModal();
+      saveAndSyncLAN();
+      renderAll();
+      showToast('تم حفظ التعديل الإداري', 'warning');
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = getInitialState();
+      activeUserId = 'adm-1';
+      cancelPlatformSelection();
+      cancelProcessingSelection();
+      populateUserSelector();
+      enforceCurrentAccess();
+      saveAndSyncLAN();
+      renderAll();
+      showToast('تمت إعادة ضبط النظام', 'info');
+    }
+
+    // =========================================================================
+    // RENDERING FUNCTIONS
+    // =========================================================================
+    function translateStage(stage) {
+      return ({
+        waiting: 'صالة الانتظار',
+        rejected: 'مرفوض',
+        accounts: 'قسم الحسابات',
+        blood: 'سحب الدم',
+        processing: 'المعالجة والتدقيق',
+        labs: 'المختبرات',
+        completed: 'مكتمل'
+      })[stage] || stage;
+    }
+
+    function getTestsLabel(tests) {
+      if (!tests) return 'لم يحدد';
+      const parts = [];
+      if (tests.malaria) parts.push('ملاريا');
+      if (tests.virology) {
+        const vp = tests.virologyPanels || { hiv: true, hcv: true, hbsag: true };
+        const vList = ['hiv', 'hcv', 'hbsag'].filter(k => vp[k]).map(k => k.toUpperCase());
+        parts.push(`فيروسات (${vList.join(' - ')})`);
+      }
+      return parts.length ? parts.join(' + ') : 'لم يحدد';
+    }
+
+    function renderSideDeferredAndRedrawAlerts() {
+      const deferredList = state.patients.filter(p => p.deferred && p.stage !== 'rejected');
+      const redrawList = state.patients.filter(p => p.redrawRequired && p.stage !== 'rejected');
+
+      // Top side alert banner for deferred patients
+      const topBanner = document.getElementById('sideDeferredAlertBanner');
+      if (topBanner) {
+        topBanner.classList.toggle('hidden', deferredList.length === 0);
+        const countBadge = document.getElementById('sideDeferredCountBadge');
+        if (countBadge) countBadge.textContent = deferredList.length;
+        const preview = document.getElementById('sideDeferredNamesPreview');
+        if (preview) {
+          preview.innerHTML = deferredList.map(p => `<span class="bg-amber-200/80 text-amber-950 font-bold px-2.5 py-1 rounded-lg">${p.ticket} • ${p.name || 'مراجع'}</span>`).join('');
+        }
+      }
+
+      document.querySelectorAll('.deferred-count-pill').forEach(el => el.textContent = deferredList.length);
+      document.querySelectorAll('.redraw-count-pill').forEach(el => el.textContent = redrawList.length);
+
+      document.querySelectorAll('.deferred-sidebar-list').forEach(box => {
+        if (deferredList.length === 0) {
+          box.innerHTML = `<div class="text-xs text-amber-700/70 text-center py-4 bg-white/70 rounded-xl border border-dashed border-amber-200">لا يوجد مراجعون مؤجلون حالياً</div>`;
+        } else {
+          box.innerHTML = deferredList.map(p => `
+            <div class="p-3 rounded-xl bg-white border border-amber-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <strong class="text-xs font-extrabold text-slate-900">${p.ticket} — ${p.name}</strong>
+                <span class="text-[10px] font-mono bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">${p.sampleBarcode || '-'}</span>
+              </div>
+              <div class="text-[11px] text-amber-800">السبب: ${p.deferredReason || '-'}</div>
+              <button onclick="liftDeferralAndReturn('${p.id}')" class="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold py-1.5 rounded-lg transition">
+                رفع التأجيل وإعادة للقسم
+              </button>
+            </div>
+          `).join('');
+        }
+      });
+
+      document.querySelectorAll('.redraw-sidebar-list').forEach(box => {
+        if (redrawList.length === 0) {
+          box.innerHTML = `<div class="text-xs text-rose-700/70 text-center py-4 bg-white/70 rounded-xl border border-dashed border-rose-200">لا يوجد مراجعون بإعادة سحب حالياً</div>`;
+        } else {
+          box.innerHTML = redrawList.map(p => `
+            <div class="p-3 rounded-xl bg-white border border-rose-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <strong class="text-xs font-extrabold text-slate-900">${p.ticket} — ${p.name}</strong>
+                <span class="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">إعادة سحب</span>
+              </div>
+              <div class="text-[11px] text-rose-800">السبب: ${p.redrawReason || '-'}</div>
+            </div>
+          `).join('');
+        }
+      });
+    }
+
+    function renderAll() {
+      updateCounters();
+      renderSideDeferredAndRedrawAlerts();
+      renderWaitingRoom();
+      renderPlatform();
+      renderAccounts();
+      renderBloodDraw();
+      renderProcessing();
+      renderMalariaLab();
+      renderVirologyLab();
+      renderLabSupervisor();
+      renderAdminDashboard();
+    }
+
+    function updateCounters() {
+      document.getElementById('badge-waiting').textContent = state.patients.filter(p => p.stage === 'waiting').length;
+      document.getElementById('badge-platform').textContent = state.patients.filter(p => p.stage === 'waiting').length;
+      document.getElementById('badge-accounts').textContent = state.patients.filter(p => p.stage === 'accounts').length;
+      document.getElementById('badge-blood').textContent = state.patients.filter(p => p.stage === 'blood').length;
+      document.getElementById('badge-processing').textContent = state.patients.filter(p => p.stage === 'processing').length;
+      document.getElementById('badge-malaria').textContent = state.patients.filter(p => (p.stage === 'labs' || p.stage === 'completed') && !p.deferred && p.tests.malaria && p.malariaStatus === 'pending').length;
+      document.getElementById('badge-virology').textContent = state.patients.filter(p => (p.stage === 'labs' || p.stage === 'completed') && !p.deferred && p.tests.virology && p.virologyStatus === 'pending').length;
+      document.getElementById('badge-lab-supervisor').textContent = state.patients.filter(p => p.stage !== 'waiting' && p.stage !== 'rejected').length;
+    }
+
+    function renderWaitingRoom() {
+      document.getElementById('platformCalledNumberDisplay').textContent = state.calledTicketNumber || '---';
+      document.getElementById('calledTicketDetails').textContent = state.calledTicketDetails || 'يرجى التوجه إلى قسم المنصة';
+
+      const grid = document.getElementById('waitingDisplayGrid');
+      const activeTickets = state.patients.filter(p => p.stage !== 'completed' && p.stage !== 'rejected');
+      if (activeTickets.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 text-center py-8 text-slate-400 text-sm">لا توجد أرقام نشطة حالياً</div>`;
+        return;
+      }
+
+      grid.innerHTML = activeTickets.map(p => {
+        const isCalledNow = p.ticket === state.calledTicketNumber;
+        let targetDept = 'التوجه إلى قسم المنصة';
+        if (p.redrawRequired) targetDept = 'إعادة سحب — التوجه للمنصة';
+        else if (p.returnReason && p.stage === 'waiting') targetDept = 'مُرجع — التوجه للمنصة';
+        else if (p.stage === 'accounts') targetDept = 'التوجه إلى قسم الحسابات';
+        else if (p.stage === 'blood') targetDept = 'التوجه إلى سحب الدم';
+        else if (p.stage === 'processing') targetDept = 'قسم المعالجة والتدقيق';
+        else if (p.stage === 'labs') targetDept = 'قيد الفحص المخبري';
+
+        const bDate = p.bookingDate || p.logs.issuedTime || '';
+        return `
+          <div class="${isCalledNow ? 'bg-medical-950/90 border-2 border-emerald-400 ring-2 ring-emerald-400/20' : 'bg-slate-800/80 border border-slate-700'} rounded-xl p-4 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs ${isCalledNow ? 'text-emerald-300 font-bold' : 'text-slate-400'}">${isCalledNow ? 'مستدعى حالياً للمنصة' : 'رقم الدور'}</div>
+              <div class="text-2xl font-extrabold text-white tracking-wider mt-0.5">${p.ticket}</div>
+              <div class="text-[11px] text-slate-400 mt-1">الحجز: ${bDate}</div>
+            </div>
+            <div class="text-left space-y-2">
+              <span class="inline-block text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-700/80 text-slate-100">${targetDept}</span>
+              <div>
+                <button onclick="openCouponModal('${p.ticket}', '${bDate}')" class="text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg inline-flex items-center gap-1">
+                  <i class="fa-solid fa-print text-medical-400"></i><span>كوبون</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPlatform() {
+      const waitingList = state.patients.filter(p => p.stage === 'waiting' && !p.redrawRequired);
+      const redrawList = state.patients.filter(p => p.redrawRequired && p.stage !== 'rejected');
+
+      document.getElementById('platformQueueCount').textContent = waitingList.length;
+      document.getElementById('platformRedrawCount').textContent = redrawList.length;
+
+      const listEl = document.getElementById('platformTicketList');
+      if (waitingList.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">لا توجد أرقام انتظار جديدة حالياً</div>`;
+      } else {
+        listEl.innerHTML = waitingList.map(p => `
+          <div class="p-3.5 rounded-xl border ${p.returnReason ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
+            <div>
+              <span class="text-lg font-extrabold text-slate-900">${p.ticket}</span>
+              ${p.name ? `<span class="block text-xs font-bold text-slate-700">${p.name}</span>` : ''}
+              ${p.returnReason ? `<span class="block text-[11px] text-amber-800 font-bold">مُرجع: ${p.returnReason}</span>` : `<span class="block text-[11px] text-slate-500">حجز: ${p.bookingDate || ''}</span>`}
+            </div>
+            <button onclick="selectTicketForPlatform('${p.id}')" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0">
+              استدعاء
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const redrawEl = document.getElementById('platformRedrawList');
+      if (redrawList.length === 0) {
+        redrawEl.innerHTML = `<div class="text-center py-5 text-xs text-rose-700/70 bg-white/70 rounded-xl border border-dashed border-rose-200">لا يوجد مراجعون بإعادة سحب حالياً</div>`;
+      } else {
+        redrawEl.innerHTML = redrawList.map(p => `
+          <div class="p-3 rounded-xl bg-white border border-rose-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-extrabold text-sm text-slate-900">${p.ticket}</span>
+                <span class="text-[10px] font-extrabold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">إعادة سحب</span>
+              </div>
+              <div class="text-xs font-bold text-slate-800 mt-0.5">${p.name || '-'}</div>
+              <div class="text-[11px] text-rose-700">${p.redrawReason || ''}</div>
+            </div>
+            <button onclick="selectTicketForPlatform('${p.id}')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0">
+              فتح
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const processed = state.patients.filter(p => p.stage !== 'waiting' || p.redrawRequired);
+      document.getElementById('platformReferredTable').innerHTML = processed.map(p => `
+        <tr class="hover:bg-slate-50/80">
+          <td class="py-3 px-3 font-extrabold text-medical-700">${p.ticket}</td>
+          <td class="py-3 px-3 font-bold text-slate-900">${p.name || '-'}</td>
+          <td class="py-3 px-3 text-xs text-slate-700">${p.nationality || '-'} / ${p.gender || '-'}</td>
+          <td class="py-3 px-3 font-mono text-xs text-slate-700">${p.passport || '-'}</td>
+          <td class="py-3 px-3 text-[11px] text-slate-600">${p.platformEntryDate || p.bookingDate || '-'}</td>
+          <td class="py-3 px-3 text-xs">${p.stage === 'rejected' ? `<span class="text-rose-700 font-bold">مرفوض: ${p.rejectReason || ''}</span>` : getTestsLabel(p.tests)}</td>
+          <td class="py-3 px-3 font-bold">${p.amount.toLocaleString()} د.ع</td>
+          <td class="py-3 px-3 text-xs"><span class="px-2 py-0.5 rounded-lg bg-slate-100 font-bold">${p.redrawRequired ? 'إعادة سحب' : translateStage(p.stage)}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAccounts() {
+      const pending = state.patients.filter(p => p.stage === 'accounts');
+      const container = document.getElementById('accountsList');
+      if (pending.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 font-bold">لا توجد فواتير معلقة بانتظار الدفع حالياً</div>`;
+        return;
+      }
+
+      container.innerHTML = pending.map(p => `
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <span class="text-lg font-extrabold text-medical-700">${p.ticket}</span>
+              <span class="text-sm font-extrabold text-emerald-700">${p.amount.toLocaleString()} د.ع</span>
+            </div>
+            <h3 class="font-extrabold text-slate-900 text-base">${p.name}</h3>
+            <p class="text-xs text-slate-600">${p.nationality || '-'} • ${p.gender || '-'} • جواز: <strong class="font-mono">${p.passport || '-'}</strong></p>
+            <p class="text-xs text-slate-500">التحاليل: <strong>${getTestsLabel(p.tests)}</strong></p>
+
+            <div class="pt-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">رقم وصل الدفع <span class="text-rose-500">*</span></label>
+              <input type="text" id="receipt-no-${p.id}" value="${p.receiptNo || ''}" placeholder="مثال: RCP-1024" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold focus:border-emerald-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openReturnToPlatformModal('${p.id}')" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-arrow-rotate-left"></i>
+              <span>إرجاع للمنصة</span>
+            </button>
+            <button onclick="confirmPayment('${p.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-check-double"></i>
+              <span>تأكيد الدفع</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderBloodDraw() {
+      const ready = state.patients.filter(p => p.stage === 'blood');
+      const container = document.getElementById('bloodDrawList');
+      if (ready.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 font-bold">لا توجد حالات جاهزة لسحب الدم حالياً</div>`;
+      } else {
+        container.innerHTML = ready.map(p => `
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <span class="text-lg font-extrabold text-medical-700">${p.ticket}</span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">${p.receiptNo ? `وصل: ${p.receiptNo}` : 'معفي'}</span>
+              </div>
+              <h3 class="font-extrabold text-slate-900 text-base mt-3">${p.name}</h3>
+              <p class="text-xs text-slate-600 mt-0.5">${p.nationality || '-'} • ${p.gender || '-'} • جواز: <strong class="font-mono">${p.passport || '-'}</strong></p>
+              <p class="text-xs text-slate-500 mt-1">الفحوصات: <strong class="text-slate-700">${getTestsLabel(p.tests)}</strong></p>
+            </div>
+            <button onclick="confirmBloodDraw('${p.id}')" class="w-full bg-medical-600 hover:bg-medical-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-barcode"></i>
+              <span>سحب الدم وتوليد الباركود</span>
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const drawn = state.patients.filter(p => p.sampleBarcode && p.stage !== 'rejected');
+      document.getElementById('bloodPrintedBarcodesTable').innerHTML = drawn.length === 0
+        ? `<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">لا توجد عينات مسحوبة بعد</td></tr>`
+        : drawn.map(p => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono text-xs font-extrabold text-medical-800">${p.sampleBarcode}</td>
+            <td class="py-2.5 px-3 font-bold">${p.ticket}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${p.name || '-'}</td>
+            <td class="py-2.5 px-3 font-mono text-xs">${p.passport || '-'}</td>
+            <td class="py-2.5 px-3 text-xs">${getTestsLabel(p.tests)}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${p.drawDate || '-'}</td>
+            <td class="py-2.5 px-3 text-center">
+              <button onclick="openSampleLabelModal('${p.id}')" class="bg-slate-100 hover:bg-medical-50 text-slate-800 border border-slate-200 font-bold text-xs px-3 py-1.5 rounded-lg inline-flex items-center gap-1">
+                <i class="fa-solid fa-print text-medical-600"></i><span>طباعة</span>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function renderProcessing() {
+      const list = state.patients.filter(p => p.stage === 'processing');
+      document.getElementById('processingQueueCount').textContent = list.length;
+      const queueEl = document.getElementById('processingQueueList');
+      if (list.length === 0) {
+        queueEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">لا توجد عينات بانتظار التدقيق حالياً</div>`;
+        return;
+      }
+
+      queueEl.innerHTML = list.map(p => `
+        <div class="p-3.5 rounded-xl border ${selectedProcessingId === p.id ? 'border-amber-500 bg-amber-50/60' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-sm text-slate-900">${p.ticket} — ${p.name}</div>
+            <div class="text-xs font-mono text-amber-800 font-bold mt-0.5">${p.sampleBarcode}</div>
+            <div class="text-[11px] text-slate-500">${getTestsLabel(p.tests)}</div>
+          </div>
+          <button onclick="selectSampleForProcessing('${p.id}')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0">
+            تدقيق وتعديل
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function buildLabCardHtml(p, deptKey) {
+      const isMalaria = deptKey === 'malaria';
+      const panels = p.tests.virologyPanels || { hiv: true, hcv: true, hbsag: true };
+      const btnColor = isMalaria ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-indigo-700 hover:bg-indigo-800';
+
+      return `
+        <div class="bg-white rounded-2xl p-5 shadow-sm border ${isMalaria ? 'border-emerald-300' : 'border-indigo-300'} space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <span class="text-base font-extrabold text-slate-900">${p.ticket}</span>
+            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-200">${p.sampleBarcode}</span>
+          </div>
+
+          <div>
+            <h3 class="font-extrabold text-slate-900 text-base">${p.name}</h3>
+            <p class="text-xs text-slate-600 mt-0.5">${p.nationality || '-'} • ${p.gender || '-'} • جواز: <strong class="font-mono">${p.passport || '-'}</strong></p>
+            <p class="text-xs text-slate-500 mt-0.5">تاريخ السحب: ${p.drawDate || '-'}</p>
+          </div>
+
+          ${isMalaria ? `
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">نتيجة فحص الملاريا</label>
+              <select id="res-malaria-${p.id}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+                <option value="">-- اختر النتيجة --</option>
+                <option value="سالب (Negative)">سالب (Negative)</option>
+                <option value="موجب (Positive - P. falciparum)">موجب (Positive - P. falciparum)</option>
+                <option value="موجب (Positive - P. vivax)">موجب (Positive - P. vivax)</option>
+              </select>
+            </div>
+          ` : `
+            <div class="space-y-2">
+              ${panels.hiv ? `<div><label class="block text-xs font-bold text-indigo-950 mb-1">HIV</label><select id="res-vir-hiv-${p.id}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold"><option value="">-- اختر --</option><option value="سالب (Non-Reactive)">سالب (Non-Reactive)</option><option value="موجب (Reactive)">موجب (Reactive)</option></select></div>` : ''}
+              ${panels.hcv ? `<div><label class="block text-xs font-bold text-indigo-950 mb-1">HCV</label><select id="res-vir-hcv-${p.id}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold"><option value="">-- اختر --</option><option value="سالب (Non-Reactive)">سالب (Non-Reactive)</option><option value="موجب (Reactive)">موجب (Reactive)</option></select></div>` : ''}
+              ${panels.hbsag ? `<div><label class="block text-xs font-bold text-indigo-950 mb-1">HBsAg</label><select id="res-vir-hbsag-${p.id}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold"><option value="">-- اختر --</option><option value="سالب (Non-Reactive)">سالب (Non-Reactive)</option><option value="موجب (Reactive)">موجب (Reactive)</option></select></div>` : ''}
+            </div>
+          `}
+
+          <button onclick="submitLabResult('${p.id}', '${deptKey}')" class="w-full ${btnColor} text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>اعتماد وحفظ النتيجة</span>
+          </button>
+
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <input type="text" id="action-reason-${deptKey}-${p.id}" placeholder="سبب التأجيل أو إعادة السحب (اختياري)..." class="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="deferPatientInLab('${p.id}', '${deptKey}')" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+                <i class="fa-solid fa-user-clock"></i><span>المراجع المؤجل</span>
+              </button>
+              <button type="button" onclick="redrawPatientToPlatform('${p.id}', '${deptKey}')" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+                <i class="fa-solid fa-rotate-left"></i><span>إعادة السحب</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMalariaLab() {
+      const items = state.patients.filter(p => (p.stage === 'labs' || p.stage === 'completed') && !p.deferred && p.tests.malaria && p.malariaStatus !== 'completed');
+      document.getElementById('malariaLabList').innerHTML = items.length === 0
+        ? `<div class="col-span-full bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-400 font-bold">لا توجد عينات بانتظار الفحص في مختبر الملاريا</div>`
+        : items.map(p => buildLabCardHtml(p, 'malaria')).join('');
+
+      const q = (document.getElementById('malariaArchiveSearch')?.value || '').trim().toLowerCase();
+      const archive = state.patients.filter(p => p.tests.malaria && p.malariaStatus === 'completed' && ((p.name || '').toLowerCase().includes(q) || (p.passport || '').toLowerCase().includes(q) || (p.sampleBarcode || '').toLowerCase().includes(q)));
+      document.getElementById('malariaArchiveTable').innerHTML = archive.length === 0
+        ? `<tr><td colspan="7" class="py-5 text-center text-xs text-slate-400">لا توجد نتائج محفوظة</td></tr>`
+        : archive.map(p => `
+          <tr>
+            <td class="py-2.5 px-3 font-mono text-xs font-bold">${p.sampleBarcode || '-'}</td>
+            <td class="py-2.5 px-3 font-bold">${p.name}</td>
+            <td class="py-2.5 px-3 font-mono text-xs">${p.passport || '-'}</td>
+            <td class="py-2.5 px-3 text-xs">${p.nationality || '-'}</td>
+            <td class="py-2.5 px-3 text-xs">${p.drawDate || '-'}</td>
+            <td class="py-2.5 px-3">${formatColoredResultCell(p.malariaResult)}</td>
+            <td class="py-2.5 px-3 text-xs">${p.logs?.malariaBy || '-'}</td>
+          </tr>
+        `).join('');
+    }
+
+    function renderVirologyLab() {
+      const items = state.patients.filter(p => (p.stage === 'labs' || p.stage === 'completed') && !p.deferred && p.tests.virology && p.virologyStatus !== 'completed');
+      document.getElementById('virologyLabList').innerHTML = items.length === 0
+        ? `<div class="col-span-full bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-400 font-bold">لا توجد عينات بانتظار الفحص في مختبر الفيروسات</div>`
+        : items.map(p => buildLabCardHtml(p, 'virology')).join('');
+
+      const q = (document.getElementById('virologyArchiveSearch')?.value || '').trim().toLowerCase();
+      const archive = state.patients.filter(p => p.tests.virology && p.virologyStatus === 'completed' && ((p.name || '').toLowerCase().includes(q) || (p.passport || '').toLowerCase().includes(q) || (p.sampleBarcode || '').toLowerCase().includes(q)));
+      document.getElementById('virologyArchiveTable').innerHTML = archive.length === 0
+        ? `<tr><td colspan="7" class="py-5 text-center text-xs text-slate-400">لا توجد نتائج محفوظة</td></tr>`
+        : archive.map(p => {
+          const r = p.virologyResults || {};
+          const summary = [r.hiv ? `HIV: ${r.hiv}` : '', r.hcv ? `HCV: ${r.hcv}` : '', r.hbsag ? `HBsAg: ${r.hbsag}` : ''].filter(Boolean).join(' | ');
+          return `
+            <tr>
+              <td class="py-2.5 px-3 font-mono text-xs font-bold">${p.sampleBarcode || '-'}</td>
+              <td class="py-2.5 px-3 font-bold">${p.name}</td>
+              <td class="py-2.5 px-3 font-mono text-xs">${p.passport || '-'}</td>
+              <td class="py-2.5 px-3 text-xs">${p.nationality || '-'}</td>
+              <td class="py-2.5 px-3 text-xs">${p.drawDate || '-'}</td>
+              <td class="py-2.5 px-3 text-xs font-bold">${summary || 'مكتمل'}</td>
+              <td class="py-2.5 px-3 text-xs">${p.logs?.virologyBy || '-'}</td>
+            </tr>
+          `;
+        }).join('');
+    }
+
+    function renderAdminDashboard() {
+      const total = state.patients.length;
+      const inWaiting = state.patients.filter(p => p.stage === 'waiting').length;
+      const rejected = state.patients.filter(p => p.stage === 'rejected').length;
+      const inAccounts = state.patients.filter(p => p.stage === 'accounts').length;
+      const inBlood = state.patients.filter(p => p.stage === 'blood').length;
+      const inProc = state.patients.filter(p => p.stage === 'processing').length;
+      const inLabs = state.patients.filter(p => p.stage === 'labs').length;
+      const completed = state.patients.filter(p => p.stage === 'completed').length;
+
+      document.getElementById('adminStatsGrid').innerHTML = `
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">الإجمالي</div><div class="text-lg font-extrabold text-white">${total}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">الانتظار</div><div class="text-lg font-extrabold text-amber-400">${inWaiting}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">مرفوض</div><div class="text-lg font-extrabold text-rose-400">${rejected}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">الحسابات</div><div class="text-lg font-extrabold text-sky-400">${inAccounts}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">سحب الدم</div><div class="text-lg font-extrabold text-teal-400">${inBlood}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">المعالجة</div><div class="text-lg font-extrabold text-orange-400">${inProc}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">المختبرات</div><div class="text-lg font-extrabold text-indigo-400">${inLabs}</div></div>
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700"><div class="text-[11px] text-slate-400">مكتمل</div><div class="text-lg font-extrabold text-emerald-400">${completed}</div></div>
+      `;
+
+      const deptLabels = {
+        waiting: '1. صالة الانتظار',
+        platform: '2. قسم المنصة',
+        accounts: '3. قسم الحسابات',
+        blood: '4. سحب الدم',
+        processing: '5. المعالجة والتدقيق',
+        malaria: '6. مختبر الملاريا',
+        virology: '7. مختبر الفيروسات',
+        lab_supervisor: '8. مسؤول المختبر',
+        admin: 'المدير العام'
+      };
+
+      document.getElementById('adminStaffTable').innerHTML = state.staff.map(s => `
+        <tr class="hover:bg-slate-50 ${!s.active ? 'opacity-60' : ''}">
+          <td class="py-3 px-3 font-extrabold text-slate-900">${s.name}</td>
+          <td class="py-3 px-3 text-xs text-slate-600">${s.role}</td>
+          <td class="py-3 px-3 font-mono text-xs">${s.password || '1234'}</td>
+          <td class="py-3 px-3 text-center"><span class="text-xs font-bold px-2 py-0.5 rounded-full ${s.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${s.active ? 'نشط' : 'موقوف'}</span></td>
+          <td class="py-3 px-3 text-xs font-bold text-slate-800">${s.isAdmin ? 'كافة الأقسام' : (deptLabels[getUserAssignedDept(s)] || '-')}</td>
+          <td class="py-3 px-3 text-center text-xs font-bold">${(s.isAdmin || s.permissions.canExempt) ? 'ممنوحة' : '-'}</td>
+          <td class="py-3 px-3 text-center">
+            <button onclick="openStaffModal('${s.id}')" class="bg-slate-100 hover:bg-medical-50 text-slate-800 border border-slate-200 font-bold text-xs px-3 py-1.5 rounded-lg">تعديل</button>
+          </td>
+        </tr>
+      `).join('');
+
+      const q = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = state.patients.filter(p =>
+        p.ticket.toLowerCase().includes(q) ||
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.passport || '').toLowerCase().includes(q) ||
+        (p.sampleBarcode || '').toLowerCase().includes(q)
+      );
+
+      document.getElementById('adminMasterTable').innerHTML = filtered.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-extrabold">${p.ticket} <span class="block text-[11px] font-mono text-medical-700">${p.sampleBarcode || ''}</span></td>
+          <td class="py-3 px-3 font-bold">${p.name || '-'}</td>
+          <td class="py-3 px-3 text-xs">${p.nationality || '-'} / ${p.gender || '-'}</td>
+          <td class="py-3 px-3 font-mono text-xs">${p.passport || '-'}</td>
+          <td class="py-3 px-3 text-xs"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold">${translateStage(p.stage)}</span></td>
+          <td class="py-3 px-3 font-mono text-xs">${p.receiptNo || '-'}</td>
+          <td class="py-3 px-3 text-center">
+            ${p.stage !== 'waiting' && p.stage !== 'rejected' ? `<button onclick="openAdminModal('${p.id}')" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 border border-amber-500/30 font-bold text-xs px-3 py-1.5 rounded-lg">تعديل إداري</button>` : '-'}
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('auditCountBadge').textContent = `${state.auditLogs.length} سجل`;
+      document.getElementById('auditLogList').innerHTML = state.auditLogs.map(log => `
+        <div class="p-3 rounded-xl border ${log.type === 'warning' ? 'bg-amber-50/60 border-amber-200' : 'bg-slate-50 border-slate-200'} text-xs">
+          <div class="flex flex-wrap items-center gap-2 font-bold">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-white">${log.time}</span>
+            <span class="text-medical-800">${log.actor}</span>
+            <span>• ${log.action}</span>
+          </div>
+          <div class="text-slate-700 mt-1"><strong>${log.target}:</strong> ${log.details}</div>
+        </div>
+      `).join('');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      populateUserSelector();
+      switchTab('waiting');
+    });
+  </script>
+</body>
+</html>
